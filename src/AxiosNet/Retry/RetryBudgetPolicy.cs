@@ -122,6 +122,9 @@ public sealed class RetryBudgetPolicy : IAxiosRetryPolicy
             return true;
         }
 
+        // 外层没预算：内层刚扣的那一个必须退回，否则内层桶被外层单边耗空。
+        (_inner as RetryBudgetPolicy)?.Refund();
+
         Interlocked.Increment(ref _refusedRetries);
         AxiosTelemetry.Dispatch.RetryBudgetRefused(context.Config);
 

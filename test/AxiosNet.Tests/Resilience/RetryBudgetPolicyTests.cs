@@ -212,6 +212,32 @@ public sealed class RetryBudgetPolicyTests
     }
 
     [Fact]
+    public async Task NestedBudget_OuterRefusal_RefundsInnerToken()
+    {
+        await using var server = TestHttpServer.Start(_ => TestJson.Response(new { error = "boom" }, statusCode: 503));
+
+        // 外层容量 1（只放行 1 次重试）、内层容量 2：内层判定通过后外层才发现没预算，
+        // 那一次重试根本没发生 —— 内层刚扣的令牌必须退回，否则内层桶被外层单边耗空。
+        var inner = new RetryBudgetPolicy(Immediate(maxRetries: 5), capacity: 2, refillPerSecond: 0);
+        var outer = new RetryBudgetPolicy(inner, capacity: 1, refillPerSecond: 0);
+
+        using var client = new AxiosClient(new AxiosConfig
+        {
+            Resilience =
+            {
+                Retry = { Policy = outer }
+            }
+            });
+
+        await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync(server.Url + "nested-refusal"));
+
+        // 首发 + 1 次重试（外层容量 1），第 2 次重试被外层拒掉。
+        Assert.Equal(2, server.Received.Count);
+        Assert.Equal(0d, outer.AvailableTokens);
+        Assert.Equal(1d, inner.AvailableTokens);
+    }
+
+    [Fact]
     public void InnerPolicy_ControlsShapeAndDelay()
     {
         var inner = RetryPolicy.Constant(7, TimeSpan.FromMilliseconds(123));
