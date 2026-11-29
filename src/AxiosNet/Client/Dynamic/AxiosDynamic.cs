@@ -115,9 +115,27 @@ public sealed partial class AxiosDynamic : IDynamicMetaObjectProvider, IDictiona
     public bool ContainsKey(string key) => Volatile.Read(ref _shape).Slots.ContainsKey(key);
 
     /// <summary>按枚举顺序拷贝键值对。</summary>
+    /// <remarks>
+    /// 先按 <see cref="ICollection{T}.CopyTo"/> 的约定校验目标区间（下标非负、装得下），
+    /// 再写入；否则越界会变成 <see cref="IndexOutOfRangeException"/>，调用方按契约写的
+    /// <c>catch (ArgumentException)</c> 接不住。
+    /// </remarks>
     public void CopyTo(KeyValuePair<string, object?>[] array, int arrayIndex)
     {
         ArgumentNullException.ThrowIfNull(array);
+        if (arrayIndex < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(arrayIndex), arrayIndex, "起始下标不能为负。");
+        }
+
+        var count = Count;
+        if (array.Length - arrayIndex < count)
+        {
+            throw new ArgumentException(
+                $"目标数组容量不足：从下标 {arrayIndex} 起需要 {count} 个元素，实际只有 {array.Length - arrayIndex} 个。",
+                nameof(array));
+        }
+
         foreach (var pair in this)
         {
             array[arrayIndex++] = pair;
