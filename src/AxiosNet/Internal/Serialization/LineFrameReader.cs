@@ -125,7 +125,7 @@ internal sealed class LineFrameReader : IFrameReader
 
         AppendFrame(value);
 
-        // 上限按字节数。
+        // 上限按行内容的原始字节数累计：含 BOM，不含行尾。
         _frameBytes += line.ByteLength;
         if (_frameBytes > _maxFrameBytes)
         {
@@ -223,11 +223,12 @@ internal sealed class LineFrameReader : IFrameReader
             return false;
         }
 
-        var byteLength = terminator;
+        // terminator 即行内容的原始字节数：不含行尾，含可能存在的 BOM。
+        var rawLength = terminator;
         var offset = _buffer.Start;
-        var length = byteLength;
+        var length = rawLength;
         SkipBom(ref offset, ref length);
-        _buffer.MoveStart(_buffer.Start + byteLength + 1);
+        _buffer.MoveStart(_buffer.Start + rawLength + 1);
 
         // 裸 CR / 裸 LF 只前进 1 字节；CRLF 再吃掉 LF。
         var rest = _buffer.Window;
@@ -236,7 +237,7 @@ internal sealed class LineFrameReader : IFrameReader
             _buffer.Advance(1);
         }
 
-        line = new Line(offset, length, byteLength);
+        line = new Line(offset, length, rawLength);
         return true;
     }
 
@@ -291,8 +292,8 @@ internal sealed class LineFrameReader : IFrameReader
     }
 
     /// <summary>一行在缓冲区里的字节区间 + 原始字节流中的长度（SSE 分帧上限按字节判定）。</summary>
-    /// <param name="Offset">行首在缓冲区里的下标。</param>
-    /// <param name="Length">行内容的字节数，不含行尾。</param>
-    /// <param name="ByteLength">连同行尾的字节数。</param>
+    /// <param name="Offset">行首在缓冲区里的下标（BOM 已跳过后）。</param>
+    /// <param name="Length">行内容的字节数，不含行尾与 BOM。</param>
+    /// <param name="ByteLength">行内容的原始字节数：含 BOM、不含行尾。</param>
     private readonly record struct Line(int Offset, int Length, int ByteLength);
 }
