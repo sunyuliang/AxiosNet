@@ -309,6 +309,10 @@ public sealed partial class AxiosClient
     }
 
     /// <summary>把拦截器换回来的非泛型响应复制成 <typeparamref name="T"/>。</summary>
+    /// <remarks>
+    /// <paramref name="response"/> 由拦截器创建，所有权属于调用方：失败路径只能释放流式正文，不能改写它的字段。
+    /// 拦截器复用同一个兜底实例时尤其重要——把 <c>Data</c> 置空会让下一次请求静默交付 <c>null</c>。
+    /// </remarks>
     private static AxiosResponse<T> AsTyped<T>(AxiosResponse response)
     {
         try
@@ -329,7 +333,6 @@ public sealed partial class AxiosClient
                 (response.Data as IDisposable)?.Dispose();
             }
 
-            response.Data = null;
             throw;
         }
     }
