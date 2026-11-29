@@ -3,8 +3,8 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3062%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2961%20passed-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3063%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2962%20passed-success)](#build-and-test)
 [![coverage](https://img.shields.io/badge/coverage-93.4%25_(branch_87.7%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -1410,6 +1410,7 @@ budget.RefusedRetries;   // total retries denied by the budget, readable at any 
 - **Retries only, never first attempts**: an empty bucket just means "stop retrying"; the caller sees the inner policy's **real failure**, not a budget-specific error.
 - **Only retries that can go out consume tokens**:
   - anything the pipeline or the inner policy would not retry (4xx, cancellation, gate rejections, the attempt cap…) never touches the bucket;
+  - with nested budgets (`new RetryBudgetPolicy(inner, ...)` where `inner` is also a budget), an outer refusal **refunds the token the inner bucket already took**: the outer bucket being short does not mean the inner retry happened, and without the refund the outer bucket drains the inner one single-handedly;
   - a retry that cannot be sent because the total budget is already gone is refunded immediately (built-in `RetryBudgetPolicy` only — a custom decorator wrapped around it is not recognized);
   - a retry whose backoff cannot fit in the remaining budget is refunded and reported as exhausted right away, instead of waiting out a sleep that can only end in another failure — a shared bucket is never charged for a send that never happens;
   - a retry that is stopped later (rejected by the gate once it entered the pipeline) still counts: at decision time that was unknowable, and over-counting only tightens the budget — it never amplifies traffic. One cancelled during the backoff wait is refunded instead — that send never happened either.
@@ -2767,11 +2768,11 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 2853 / 2840 | `net8.0` / `net6.0` | 5693 |
+| `AxiosNet.Tests` (core + declarative) | 2854 / 2841 | `net8.0` / `net6.0` | 5695 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 58 / 52 | `net8.0` / `net472` | 110 |
-| **Total** | **3062 / 2961** | | **6023** |
+| **Total** | **3063 / 2962** | | **6025** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
