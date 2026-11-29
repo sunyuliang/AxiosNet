@@ -685,7 +685,7 @@ The delegate only receives the status code. To decide by response headers, read 
 
 ## Configuration
 
-`AxiosConfig` top level is the request itself (13 configurable leaves); everything else is grouped into six groups: `Limits` / `Serialization` / `Resilience` / `Transport` / `Observability` / `Caching`. That is 7 groups and 71 leaves in total (13 + 3 + 9 + 19 + 10 + 7 + 10); each leaf has exactly one storage field, one doc comment and one entry point, and instance defaults and per-request overrides use the same properties.
+`AxiosConfig` top level is the request itself (13 configurable leaves); everything else is grouped into six groups: `Limits` / `Serialization` / `Resilience` / `Transport` / `Observability` / `Caching`. That is 7 groups and 65 leaves in total (13 + 3 + 9 + 17 + 5 + 7 + 11); each leaf has exactly one storage field, one doc comment and one entry point, and instance defaults and per-request overrides use the same properties.
 
 ### Configuration reference
 
@@ -709,7 +709,7 @@ The delegate only receives the status code. To decide by response headers, read 
 | `ValidateStatus` | `null` (2xx) | Returning `false` throws `AxiosException`; an exception thrown *by* the delegate is normalized to `ERR_BAD_RESPONSE` too (`Cause` keeps the original exception), never leaked raw |
 | `Caching` | `null` | Response cache (`AxiosCache`): hits send nothing and are reused across requests (options live in `AxiosCacheOptions`) |
 
-> `Response` is read-only outside the response phase, and `Caching` is a group entry (its `AxiosCacheOptions` hold 10 leaves); neither counts toward the 13 top-level configurable leaves.
+> `Response` is read-only outside the response phase, and `Caching` is a group entry (its `AxiosCacheOptions` hold 11 leaves); neither counts toward the 13 top-level configurable leaves.
 
 `Limits` sub-object (body and frame caps, the single entry point for all three; created lazily on first access):
 

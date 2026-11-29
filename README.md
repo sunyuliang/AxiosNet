@@ -687,7 +687,7 @@ await client.GetAsync("maybe-404", c => c.ValidateStatus = s => s is >= 200 and 
 
 ## 配置
 
-`AxiosConfig` 顶层是请求本身（13 个可配置叶子），其余按领域收进六个分组：`Limits` / `Serialization` / `Resilience` / `Transport` / `Observability` / `Caching`。连同顶层共 7 组、71 个叶子（13 + 3 + 9 + 19 + 10 + 7 + 10）。
+`AxiosConfig` 顶层是请求本身（13 个可配置叶子），其余按领域收进六个分组：`Limits` / `Serialization` / `Resilience` / `Transport` / `Observability` / `Caching`。连同顶层共 7 组、65 个叶子（13 + 3 + 9 + 17 + 5 + 7 + 11）。
 
 每个叶子只有一份存储、一份注释、一个入口；实例默认值与按请求覆盖写同一组属性。
 
@@ -713,7 +713,7 @@ await client.GetAsync("maybe-404", c => c.ValidateStatus = s => s is >= 200 and 
 | `ValidateStatus` | `null`（2xx） | 返回 `false` 抛 `AxiosException`；委托自己抛异常同样归一为 `ERR_BAD_RESPONSE`（`Cause` 保留原异常），不漏裸异常 |
 | `Caching` | `null` | 响应缓存（`AxiosCache`）：命中不发请求，跨请求复用（配置项见 `AxiosCacheOptions`） |
 
-> 表中 `Response` 只在响应阶段可读、`Caching` 是分组入口（`AxiosCacheOptions` 下另有 10 个叶子），二者都不计入顶层的 13 个可配置叶子。
+> 表中 `Response` 只在响应阶段可读、`Caching` 是分组入口（`AxiosCacheOptions` 下另有 11 个叶子），二者都不计入顶层的 13 个可配置叶子。
 
 `Limits` 子对象（体积与分帧上限，三项的唯一入口；首次访问才创建）：
 
