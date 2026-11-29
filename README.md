@@ -4,7 +4,7 @@
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
 [![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3042%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3023%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2941%20passed-success)](#构建与测试)
 [![coverage](https://img.shields.io/badge/coverage-93.4%25_(branch_87.7%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -2772,7 +2772,7 @@ dotnet build AxiosNet.sln -c Release
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 58 / 52 | `net8.0` / `net472` | 110 |
-| **合计** | **3042 / 3023** | | **5983** |
+| **合计** | **3042 / 2941** | | **5983** |
 
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
