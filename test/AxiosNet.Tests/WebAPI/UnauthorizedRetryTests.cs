@@ -1,4 +1,5 @@
 
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AxiosNet.Retry;
 using AxiosNet.Tests.Infrastructure;
@@ -339,6 +340,39 @@ public sealed class UnauthorizedRetryTests
         Assert.Equal(200, response.Status);
         // 快照在首次发送前读取正文；重放用快照字节新建内容实例，不再碰已被释放的模板正文。
         Assert.Equal(2, server.Received.Count);
+    }
+
+    /// <summary>调用方自备正文上的内容头必须整体跨重放：漏掉 Content-Encoding 会让服务端把压缩体当原文读。</summary>
+    [Fact]
+    public async Task ReplayableHttpContentBody_KeepsEveryContentHeaderAcrossReplay()
+    {
+        await using var server = SecureServer("Bearer tok-2");
+        var calls = 0;
+
+        using var tokens = new AccessTokenManager(new AccessTokenOptions(_ =>
+            ValueTask.FromResult(new AccessToken("tok-" + Interlocked.Increment(ref calls)))));
+        using var client = new ApiClient(server.Url) { CredentialProvider = tokens };
+
+        using var body = new ByteArrayContent(new byte[] { 1, 2, 3 });
+        body.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
+        body.Headers.ContentEncoding.Add("gzip");
+        body.Headers.ContentLanguage.Add("zh-CN");
+
+        var response = await client.RequestFullAsync(new HttpContentPutRequest { Payload = body });
+
+        Assert.Equal(200, response.Status);
+        Assert.Equal(2, server.Received.Count);
+
+        // 首次发送：调用方自备的内容头全部上线。
+        var first = server.Received[0].Headers;
+        Assert.Equal("gzip", first["content-encoding"]);
+        Assert.Equal("zh-CN", first["content-language"]);
+
+        // 重放：快照重建内容实例后，内容头按首次发送的形态整体还原。
+        var replay = server.Received[1].Headers;
+        Assert.Equal("gzip", replay["content-encoding"]);
+        Assert.Equal("zh-CN", replay["content-language"]);
+        Assert.Equal("application/octet-stream", replay["content-type"]);
     }
 
     [Fact]

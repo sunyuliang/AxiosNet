@@ -15,4 +15,17 @@ internal static class ContentHeaderCopy
 
         return inner.Headers.ContentLength;
     }
+
+    /// <summary>把内容上的全部头取成可长期持有的快照（脱离原内容实例，可跨请求重建内容时复用）。</summary>
+    public static KeyValuePair<string, IEnumerable<string>>[] Snapshot(HttpContent content)
+    {
+        var headers = new List<KeyValuePair<string, IEnumerable<string>>>();
+        foreach (var header in content.Headers)
+        {
+            // 值集合就地物化成数组：原内容的头在发送收尾时会被释放。
+            headers.Add(new KeyValuePair<string, IEnumerable<string>>(header.Key, [.. header.Value]));
+        }
+
+        return [.. headers];
+    }
 }

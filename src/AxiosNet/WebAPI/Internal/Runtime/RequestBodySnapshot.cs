@@ -1,9 +1,9 @@
-using System.Net.Http.Headers;
+using AxiosNet.Internal.Headers;
 
 namespace AxiosNet.WebAPI.Internal.Runtime;
 
 /// <summary>
-/// 401 重放用的正文快照：在首次发送失败（401）之后把内存缓冲的 HttpContent 读成字节并记下 <c>Content-Type</c>，
+/// 401 重放用的正文快照：在首次发送失败（401）之后把内存缓冲的 HttpContent 读成字节并记下内容头，
 /// 重放时用快照新建内容实例。
 /// </summary>
 /// <remarks>
@@ -14,22 +14,26 @@ namespace AxiosNet.WebAPI.Internal.Runtime;
 internal sealed class RequestBodySnapshot
 {
     private readonly byte[] _bytes;
-    private readonly string? _contentType;
 
-    private RequestBodySnapshot(byte[] bytes, string? contentType)
+    /// <summary>首次发送时内容上的全部头（<c>Content-Type</c> / <c>Content-Encoding</c> / <c>Content-Language</c> 等）。</summary>
+    private readonly KeyValuePair<string, IEnumerable<string>>[] _headers;
+
+    private RequestBodySnapshot(byte[] bytes, KeyValuePair<string, IEnumerable<string>>[] headers)
     {
         _bytes = bytes;
-        _contentType = contentType;
+        _headers = headers;
     }
 
-    /// <summary>用快照字节新建一份可直接发送的正文。</summary>
+    /// <summary>用快照字节新建一份可直接发送的正文：内容头按首次发送的形态整体还原。</summary>
+    /// <remarks>重建实例不能只还原 <c>Content-Type</c>：调用方自备正文上的 <c>Content-Encoding</c> / <c>Content-Language</c> 等
+    /// 也是线上形态的一部分，漏掉后重放请求与首次请求不再等价。</remarks>
     public HttpContent CreateContent()
     {
         var content = new ByteArrayContent(_bytes);
-        if (_contentType is not null)
+        foreach (var header in _headers)
         {
-            // 每次重建时重新解析：头值实例不跨内容共享，boundary / charset 等参数原样保留。
-            content.Headers.ContentType = MediaTypeHeaderValue.Parse(_contentType);
+            // 逐值重新写入：头值集合实例不跨内容共享。
+            content.Headers.TryAddWithoutValidation(header.Key, header.Value);
         }
 
         return content;
@@ -57,6 +61,7 @@ internal sealed class RequestBodySnapshot
             return null;
         }
 
-        return new RequestBodySnapshot(bytes, content.Headers.ContentType?.ToString());
+        // 头在读取之后再取：与正文同一次生效状态。
+        return new RequestBodySnapshot(bytes, ContentHeaderCopy.Snapshot(content));
     }
 }
