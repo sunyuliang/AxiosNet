@@ -236,24 +236,16 @@ public static partial class Attempt
             }
         }
 
-        var request = index == 0 ? template : CloneRequest(template);
-        try
-        {
-            // 每条分支用自己的令牌与配置副本。
-            var branchContext = ctx
-                .WithoutTarget()
-                .WithConfig(ctx.Config.CloneForAttempt())
-                .WithAttemptToken(branchToken);
-            return await next(request, branchContext).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (!ReferenceEquals(request, template))
-            {
-                // 正文共享：先摘下正文，只释放这条请求。
-                request.Content = null;
-                request.Dispose();
-            }
-        }
+        using var attemptRequest = index == 0
+            ? AttemptRequest.FromTemplate(template)
+            : AttemptRequest.Clone(template);
+        var request = attemptRequest.Request;
+
+        // 每条分支用自己的令牌与配置副本。
+        var branchContext = ctx
+            .WithoutTarget()
+            .WithConfig(ctx.Config.CloneForAttempt())
+            .WithAttemptToken(branchToken);
+        return await next(request, branchContext).ConfigureAwait(false);
     }
 }

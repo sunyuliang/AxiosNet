@@ -84,7 +84,10 @@ public static partial class Attempt
                 }
             }
 
-            var request = uri is null ? template : CloneRequest(template, uri);
+            using var attemptRequest = uri is null
+                ? AttemptRequest.FromTemplate(template)
+                : AttemptRequest.Clone(template, uri);
+            var request = attemptRequest.Request;
             var attemptCtx = uri is null ? ctx : ctx.WithUri(uri).WithEndpointIndex(round);
 
             try
@@ -135,15 +138,6 @@ public static partial class Attempt
                 // 4xx 说明端点活着：清掉失败记录，错误照常交给外层（不换端点）。
                 health!.RecordSuccess(key);
                 throw;
-            }
-            finally
-            {
-                if (!ReferenceEquals(request, template))
-                {
-                    // 正文共享：先摘下正文，只释放这条请求。
-                    request.Content = null;
-                    request.Dispose();
-                }
             }
         }
 

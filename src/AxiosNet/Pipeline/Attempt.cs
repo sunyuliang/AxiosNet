@@ -85,8 +85,12 @@ public static partial class Attempt
                 bodyRewind?.Rewind(ctx.Config);
             }
 
-            // 首次尝试用模板，后续尝试按模板复制。
-            var request = attempt == 1 ? template : CloneRequest(template);
+            // 首次尝试用模板，后续尝试按模板复制；副本的释放纪律由 AttemptRequest 兜住。
+            using var attemptRequest = attempt == 1
+                ? AttemptRequest.FromTemplate(template)
+                : AttemptRequest.Clone(template);
+            var request = attemptRequest.Request;
+
             try
             {
                 return await next(request, ctx.WithAttemptNumber(attempt)).ConfigureAwait(false);
@@ -187,15 +191,6 @@ public static partial class Attempt
                     {
                         RefundRetryBudget(policy);
                     }
-                }
-            }
-            finally
-            {
-                if (!ReferenceEquals(request, template))
-                {
-                    // 正文是共享的，只释放请求本身。
-                    request.Content = null;
-                    request.Dispose();
                 }
             }
         }

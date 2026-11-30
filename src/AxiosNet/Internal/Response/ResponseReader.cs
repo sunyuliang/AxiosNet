@@ -545,82 +545,27 @@ internal static class ResponseReader
         bool lenient,
         out string? rawText)
     {
-        string? text = null;
-
-        // 媒体类型 / 文本性 / 字符集均惰性解析。
-        string? mediaType = null;
-        var mediaTypeResolved = false;
-
-        string? GetMediaType()
-        {
-            if (!mediaTypeResolved)
-            {
-                mediaType = ContentTypeHeader.MediaTypeOf(rawContentType);
-                mediaTypeResolved = true;
-            }
-
-            return mediaType;
-        }
-
-        // 文本性按解析出的主值判定；头解析不出时按文本处理。
-        var textual = false;
-        var textualResolved = false;
-
-        bool IsTextual()
-        {
-            if (!textualResolved)
-            {
-                textual = MediaTypes.IsTextual(GetMediaType());
-                textualResolved = true;
-            }
-
-            return textual;
-        }
-
-        // 字符集同样惰性解析。
-        string? charSet = null;
-        var charSetResolved = false;
-
-        string? GetCharSet()
-        {
-            if (!charSetResolved)
-            {
-                charSet = ContentTypeHeader.CharSetOf(rawContentType);
-                charSetResolved = true;
-            }
-
-            return charSet;
-        }
-
-        // 需要文本时补齐解码（只解一次）。
-        string? EnsureText()
-        {
-            if (text is null && NeedsText(config, dataType, IsTextual()))
-            {
-                text = ResponseTextDecoder.Decode(bytes, GetCharSet(), config.SerializationOrNull?.TextEncoding);
-            }
-
-            return text;
-        }
+        // 媒体类型 / 文本性 / 字符集 / 解码结果全部在 Conversion 里惰性解析（唯一一份缓存）。
+        var state = new Conversion(config, request, bytes, rawContentType, lenient);
 
         object? data;
         try
         {
-            data = ConvertData(config, request, dataType, bytes, ref text, rawContentType, lenient);
+            data = ConvertCore(dataType, ref state);
         }
         catch
         {
             // 解析失败也要把原文交回异常响应。
-            rawText = EnsureText();
+            rawText = EnsureText(ref state, dataType);
             throw;
         }
 
         if (lenient)
         {
-            EnsureText();
+            EnsureText(ref state, dataType);
         }
 
-        rawText = text;
+        rawText = state.Text;
 
         // transformResponse：反序列化之后依次加工 Data；普通异常归一到 ERR_BAD_RESPONSE。
         if (config.TransformResponseSnapshot is { } responseTransforms)
@@ -634,7 +579,7 @@ internal static class ResponseReader
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // 转换失败时同样把原文补进异常响应。
-                    rawText = EnsureText();
+                    rawText = EnsureText(ref state, dataType);
 
                     // 调用方自己抛的 AxiosException 原样上抛（保留自定义错误码），
                     // 响应上下文由调用方按 Response 为 null 时补；普通异常在这里归一。
@@ -649,6 +594,20 @@ internal static class ResponseReader
         }
 
         return data;
+    }
+
+    /// <summary>需要文本时补齐解码（只解一次，结果留在 <see cref="Conversion.Text"/>）。</summary>
+    /// <param name="state">本次转换的输入与惰性缓存。</param>
+    /// <param name="dataType">目标类型（决定是否需要文本）。</param>
+    /// <returns>已解码的文本；不需要文本时为 <c>null</c>。</returns>
+    private static string? EnsureText(ref Conversion state, Type? dataType)
+    {
+        if (state.Text is null && NeedsText(state.Config, dataType, state.IsTextual()))
+        {
+            state.Text = state.DecodeText();
+        }
+
+        return state.Text;
     }
 
     /// <summary>短路响应的装配：语义与 <see cref="ReadAsync"/> 一致，正文不来自网络；<see cref="AxiosShortCircuit.Data"/> 原样交付（不跑 transformResponse）。</summary>
@@ -842,29 +801,6 @@ internal static class ResponseReader
     /// <summary>从响应头字典取 <c>Content-Type</c> 的原始值。</summary>
     private static string? ReadRawContentType(IReadOnlyDictionary<string, IEnumerable<string>> headers)
         => headers.TryGetValue("Content-Type", out var values) ? values.FirstOrDefault() : null;
-
-    /// <summary>按 responseType / 目标类型把原始字节转换为 Data；<paramref name="text"/> 是解码缓存。</summary>
-    private static object? ConvertData(
-        AxiosConfig config,
-        HttpRequestMessage? request,
-        Type? dataType,
-        byte[] bytes,
-        ref string? text,
-        string? rawContentType,
-        bool lenient)
-    {
-        var state = new Conversion(config, request, bytes, rawContentType, lenient);
-        state.Text = text;
-
-        try
-        {
-            return ConvertCore(dataType, ref state);
-        }
-        finally
-        {
-            text = state.Text;
-        }
-    }
 
     /// <summary>按 responseType 与目标类型分派转换分支；顺序即优先级，未命中的走业务对象路径。</summary>
     private static object? ConvertCore(Type? dataType, ref Conversion state)
