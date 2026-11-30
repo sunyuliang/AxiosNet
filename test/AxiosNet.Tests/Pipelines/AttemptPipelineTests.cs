@@ -177,6 +177,34 @@ public sealed class AttemptPipelineTests
         Assert.Empty(server.Received);
     }
 
+    /// <summary>熔断拒绝不重试：请求未发出，重发同一个下游没有意义（<c>IsRequestNotSent</c> 覆盖熔断与闸门两类）。</summary>
+    /// <remarks>与「换端点」判定相反是刻意的：熔断按端点独立成账，换一个下游有意义，见 <c>Attempt.Failover.CanFailover</c>。</remarks>
+    [Fact]
+    public async Task CircuitRejection_IsNeverRetried_EvenByACustomPolicy()
+    {
+        await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
+
+        // 「无条件重试」的策略：若熔断没被库级挡掉，它一定会被问到。
+        var policy = new ForcedRetryPolicy();
+
+        using var client = new AxiosClient(new AxiosConfig
+        {
+            Resilience =
+            {
+                Retry = { Policy = policy },
+                Circuit = { Policy = new AlwaysOpen() }
+            }
+        });
+
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync(server.Url + "x"));
+
+        Assert.Equal(AxiosException.ErrCircuitOpen, ex.Code);
+
+        // 熔断拒绝在库层面直接挡掉，策略一次都不被问。
+        Assert.Equal(0, policy.ShouldRetryCalls);
+        Assert.Empty(server.Received);
+    }
+
 // 并发槽位的交接
 
     [Fact]

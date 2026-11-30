@@ -358,7 +358,8 @@ internal static class RequestBodyFactory
         }
     }
 
-    /// <summary>「内容原样发送」的类型：不经过任何展平 / 序列化。</summary>
+    /// <summary>「内容原样发送」的类型清单：不经过任何展平 / 序列化（string 虽原样发送，仍按 <see cref="Encoding"/> 取字节）。</summary>
+    /// <remarks>这是正文类型的<b>唯一</b>清单；<see cref="EncodesText"/> 与它派生，新增正文形态只改这一处。</remarks>
     private static bool IsRawContent(object data)
         => data is string
             or byte[]
@@ -370,16 +371,11 @@ internal static class RequestBodyFactory
             or IAsyncEnumerable<ReadOnlyMemory<byte>>;
 
     /// <summary>正文是否由本库按 <see cref="Encoding"/> 编成文本（string / 已定型的标量 / 结构化数据）。</summary>
+    /// <remarks>
+    /// 派生自 <see cref="IsRawContent"/>：既不是原始内容也不是 <see cref="HttpContent"/> 的，一律由本库编码。
+    /// string 与 <see cref="PreformattedValue"/> 是显式例外——它们是原始文本，但字节仍按 <see cref="Encoding"/> 取。
+    /// </remarks>
     private static bool EncodesText(object data)
-        => data is string
-            // 兜底条件已覆盖它，这里显式列出。
-            || data is PreformattedValue
-            || (data is not HttpContent
-                && data is not byte[]
-                && data is not ReadOnlyMemory<byte>
-                && data is not Memory<byte>
-                && data is not ArraySegment<byte>
-                && data is not Stream
-                && data is not IAsyncEnumerable<byte[]>
-                && data is not IAsyncEnumerable<ReadOnlyMemory<byte>>);
+        => (data is string or PreformattedValue)
+            || (data is not HttpContent && !IsRawContent(data));
 }

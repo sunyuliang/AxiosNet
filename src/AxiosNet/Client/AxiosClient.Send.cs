@@ -395,27 +395,23 @@ public sealed partial class AxiosClient
 
             return (response, statusAccepted);
         }
-        catch (OperationCanceledException ex)
+        catch (Exception ex)
         {
+            // 任何失败路径都先释放响应消息，再按异常类型翻译。
             responseMessage.Dispose();
-            throw budget.Translate(ex, ctx.Config, request);
-        }
-        catch (IOException ex)
-        {
-            // 连接中途断开 / 正文被截断（HttpIOException）：统一成 ERR_NETWORK。
-            responseMessage.Dispose();
-            throw AxiosException.Network(ctx.Config, request, ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            // 自定义 Handler 的正文流可能直接抛 HttpRequestException，与 IO 失败同一错误码。
-            responseMessage.Dispose();
-            throw AxiosException.Network(ctx.Config, request, ex);
-        }
-        catch
-        {
-            // 读取/解析失败：先释放响应。
-            responseMessage.Dispose();
+
+            if (ex is OperationCanceledException canceled)
+            {
+                throw budget.Translate(canceled, ctx.Config, request);
+            }
+
+            // 连接中途断开 / 正文被截断（HttpIOException），或自定义 Handler 的正文流直接抛
+            // HttpRequestException：两者同一错误码。
+            if (ex is IOException or HttpRequestException)
+            {
+                throw AxiosException.Network(ctx.Config, request, ex);
+            }
+
             throw;
         }
     }

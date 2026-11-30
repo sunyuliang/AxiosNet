@@ -206,6 +206,10 @@ public static partial class Attempt
         => exception.Status is >= 400 and < 500;
 
     /// <summary>换端点判据：只换「换一个下游就能解决」的故障；取消、配置错误、闸门拒绝、总预算耗尽与 4xx 都不换。</summary>
+    /// <remarks>
+    /// 与「要不要重试」是两个问题：闸门是客户端级资源（换端点也拿不到槽位）故不换；
+    /// 熔断按端点独立成账（换端点即换维度）故要换。熔断这一条与 <c>Attempt.IsRequestNotSent</c> 结论相反是刻意的。
+    /// </remarks>
     private static bool CanFailover(Exception exception, CancellationToken externalToken)
     {
         if (externalToken.IsCancellationRequested || exception is OperationCanceledException)
@@ -226,7 +230,8 @@ public static partial class Attempt
             // 发出之后的超时；预算已耗尽的超时不再换。
             AxiosException.ErrConnAborted when !axios.IsTotalTimeoutExceeded => true,
 
-            // 熔断按端点独立成账。
+            // 熔断按端点独立成账（维度取 ctx.Uri 的 host:port，换端点即换维度）：换一个下游有意义，与「同一端点要不要重发」相反。
+            // 因此这里<b>不能</b>复用 Attempt.IsRequestNotSent——那条判据的答案是「不重试」，用在这里会让熔断时不再尝试备用端点。
             AxiosException.ErrCircuitOpen => true,
 
             // 仅 5xx 换端点。

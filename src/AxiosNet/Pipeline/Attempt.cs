@@ -365,6 +365,24 @@ public static partial class Attempt
         => !ctx.ExternalToken.IsCancellationRequested
            && FailureClassifier.IsCancellation(exception);
 
+    /// <summary>是否为并发闸门拒绝（排队超时 / 队列满）：请求未拿到槽位，根本没发出去。</summary>
+    /// <remarks>闸门是客户端级的，与下游健康无关：不记失败、不重试、不换端点，也不覆盖已记下的真实失败。</remarks>
+    /// <param name="exception">本次尝试抛出的异常。</param>
+    /// <returns>是闸门拒绝返回 <c>true</c>。</returns>
+    private static bool IsGateRejection(Exception exception)
+        => exception is AxiosException { Code: AxiosException.ErrQueueTimeout or AxiosException.ErrQueueFull };
+
+    /// <summary>请求根本没发出去：熔断拒绝或并发闸门拒绝。重发同一个下游没有意义，因此不重试。</summary>
+    /// <remarks>
+    /// 只覆盖「这一层自己拦下的」两种：熔断（<c>ERR_CIRCUIT_OPEN</c>）与闸门（<c>ERR_QUEUE_TIMEOUT</c> / <c>ERR_QUEUE_FULL</c>）。
+    /// <b>不</b>用于换端点判定：熔断按端点独立成账，换一个下游是有意义的（见 <c>Attempt.Failover.CanFailover</c>），
+    /// 与这里「同一个下游要不要重发」是两个不同的问题。
+    /// </remarks>
+    /// <param name="exception">本次尝试抛出的异常。</param>
+    /// <returns>请求未发出返回 <c>true</c>。</returns>
+    private static bool IsRequestNotSent(Exception exception)
+        => exception is AxiosException { Code: AxiosException.ErrCircuitOpen } || IsGateRejection(exception);
+
     /// <summary>库级别的「不该重试」：次数到顶、调用方已取消、错误即取消、被熔断 / 闸门拦下、配置错误。</summary>
     /// <remarks>只做库内判定，<b>不调用</b> <see cref="IAxiosRetryPolicy.ShouldRetry"/>（策略可能带副作用）。</remarks>
     private static bool IsRetryableFailure(AxiosRetryContext context, CancellationToken externalToken, IAxiosRetryPolicy policy)
@@ -384,15 +402,9 @@ public static partial class Attempt
             return false;
         }
 
-        if (context.Exception is AxiosException { Code: AxiosException.ErrCircuitOpen })
+        if (IsRequestNotSent(context.Exception))
         {
-            // 熔断拒绝：请求未发出。
-            return false;
-        }
-
-        if (context.Exception is AxiosException { Code: AxiosException.ErrQueueTimeout or AxiosException.ErrQueueFull })
-        {
-            // 排队超时 / 队列满：请求未发出。
+            // 熔断 / 排队超时 / 队列满：请求未发出，重发同一个下游没有意义。
             return false;
         }
 

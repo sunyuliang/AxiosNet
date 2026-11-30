@@ -201,10 +201,6 @@ public static partial class Attempt
         }
     }
 
-    /// <summary>是否为并发闸门拒绝（排队超时 / 队列满）。</summary>
-    private static bool IsGateRejection(Exception exception)
-        => exception is AxiosException { Code: AxiosException.ErrQueueTimeout or AxiosException.ErrQueueFull };
-
     /// <summary>释放败者结果持有的库内资源（正文流 + 连接租约 + 并发槽位）；非流式正文归调用方所有，流式正文不排空。</summary>
     private static void Discard(AxiosAttemptResult result)
         => result.StreamOwner?.Dispose();
