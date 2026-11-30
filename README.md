@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3064%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2963%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-93.5%25_(branch_87.88%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3078%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2977%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-93.6%25_(branch_87.92%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -29,7 +29,7 @@ axios 风格的 .NET HTTP 客户端，API 写法对齐 JS [axios](https://github
 | 分组 | 章节 |
 | --- | --- |
 | 入门 | [安装](#安装) · [快速上手](#快速上手) · [常用任务](#常用任务) · [与其它 HTTP 组件对比](docs/http-client-comparison.md) |
-| 请求与响应 | [请求体与 ContentType（JSON 默认）](#请求体与-contenttypejson-默认) · [查询参数 params](#查询参数-params) · [表单与文件上传](#表单与文件上传) · [流式请求体](#流式请求体) · [响应类型与下载](#响应类型与下载) · [流式响应](#流式响应) · [请求体压缩](#请求体压缩) · [超时与取消](#超时与取消) · [进度、限速与大小上限](#进度限速与大小上限) · [发送前钩子（签名 / 最终请求）](#发送前钩子签名--最终请求) · [原始响应字节](#原始响应字节) · [方法与 URL](#方法与-url) · [在途并发上限](#在途并发上限) |
+| 请求与响应 | [请求体与 ContentType（JSON 默认）](#请求体与-contenttypejson-默认) · [查询参数 params](#查询参数-params) · [表单与文件上传](#表单与文件上传) · [流式请求体](#流式请求体) · [响应类型与下载](#响应类型与下载) · [流式响应](#流式响应) · [请求体压缩](#请求体压缩) · [超时与取消](#超时与取消) · [进度、限速与大小上限](#进度限速与大小上限) · [发送前钩子（签名 / 最终请求）](#发送前钩子签名--最终请求) · [原始响应字节](#原始响应字节) · [方法与 URL](#方法与-url) · [请求构造链（Fluent 配置）](#请求构造链fluent-配置) · [在途并发上限](#在途并发上限) |
 | 错误与配置 | [错误处理](#错误处理) · [配置](#配置)（[配置速查](#配置速查) / [客户端](#客户端) / [拦截器](#拦截器) / [数据转换与序列化](#数据转换与序列化) / [连接与传输](#连接与传输) / [可观测性](#可观测性)） |
 | 治理与缓存 | [治理](#治理)（[重试](#重试) / [熔断](#熔断) / [并发对冲](#并发对冲) / [备用端点](#备用端点) / [幂等键](#幂等键) / [尝试管线](#尝试管线) / [短路响应](#短路响应)） · [缓存](#缓存) |
 | 声明式 | [声明式客户端](#声明式客户端)（[模型式](#模型式-api) / [接口式](#接口式-api) / [值格式化](#值格式化) / [OpenAPI 导入](#从-openapi-导入) / [凭据与令牌管理](#凭据与令牌管理)） |
@@ -580,6 +580,43 @@ logger.LogInformation("raw body: {Body}", response.RawText);
   - base 的 query 只在引用路径为空时继承（引用自己带 query 则以引用为准）；引用带非空相对路径时，base 的 query 被丢弃，不会偷偷拼到新路径后面；
   - base 的 fragment **一律丢弃**；相对引用自带的 fragment 保留在最终 URI 中（fragment 不会发往服务端）；
   - `GetUri` 与实际发送共用同一条解析路径，两者结果一致。
+
+### 请求构造链（Fluent 配置）
+
+`AxiosConfig` 的每一项都能用扩展方法就地写，链完直接交给发送入口，不必先 `new` 再逐行赋值：
+
+```csharp
+var config = new AxiosConfig()
+    .WithUrl("users")
+    .WithMethod(HttpMethod.Post)
+    .WithBearer(token)
+    .WithQuery("page", 2)
+    .WithBody(new { name = "ada" })
+    .WithTimeout(TimeSpan.FromSeconds(5))
+    .WithTotalTimeout(TimeSpan.FromSeconds(12))
+    .WithRetry(3)
+    .WithCircuitBreaker(5, TimeSpan.FromSeconds(10))
+    .WithIdempotencyKey();
+
+var created = await http.RequestAsync<User>(config);
+```
+
+| 组 | 方法 |
+| --- | --- |
+| 地址与谓词 | `WithUrl` · `WithMethod` |
+| 请求头 | `WithHeader` · `WithHeaders` · `WithoutHeader` |
+| 认证 | `WithBearer` · `WithBasicAuth` · `WithCredential` |
+| 查询与正文 | `WithQuery` · `WithParams` · `WithBody` · `WithContentType` |
+| 预算与取消 | `WithTimeout` · `WithTotalTimeout` · `WithCancellation` |
+| 响应形态 | `WithResponseType` · `WithMaxResponseBytes` |
+| 治理 | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` |
+
+- 每个方法都是 `this AxiosConfig` → `AxiosConfig`，返回的是**同一个实例**而非副本；中途存进变量、之后接着往下链都可以。
+- **只改传入的那份配置**：不克隆、不读实例默认值。合并照旧发生在发送管线里，所以链上没写的项仍然取实例默认值——链式只是写法，不是另一条配置通道。
+- `WithoutHeader` / `WithoutRetry` / `WithoutCircuitBreaker` 写的是「显式关闭」标记，在合并之后生效，因此能压住宿主实例上的默认头与默认策略；直接对 `config.Headers` 删同名头做不到这一点（实例默认头是合并时才加进来的）。
+- 取值范围不在这里校验：负的超时、负的重试次数仍由发送前校验以 `ERR_BAD_OPTION_VALUE` 拒绝，与直接给属性赋值同一时机。
+- `WithUrl` 拒绝 `null` / 空白（要请求 `BaseAddress` 本身请传 `"/"`）；`WithBearer` 写的是 `Transport.Auth` 槽位，与显式 `Authorization` 头同时设置会在发送前报配置冲突。
+- 同一套方法也能写在 `client.Defaults` 上作实例默认值，或配 `GetAsync(url, config)` 这类重载使用。
 
 ### 在途并发上限
 
@@ -2732,7 +2769,7 @@ builder.Services.AddApiClient("b", "https://b.example.com", configure: c => c.Cr
 
 ### 示例项目
 
-[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) 是离线可运行的控制台示例，自带 `TcpListener` 演示服务器，共 **58 项**：
+[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) 是离线可运行的控制台示例，自带 `TcpListener` 演示服务器，共 **59 项**：
 
 ```bash
 dotnet run --project samples/AxiosNet.Simple
@@ -2741,11 +2778,11 @@ dotnet run --project samples/AxiosNet.Simple -- RetryExample        # 按类名�
 dotnet run --project samples/AxiosNet.Simple -- 12 33               # 按菜单编号顺序运行多个
 ```
 
-不带参数启动后是交互菜单（反射列出全部示例，输入编号运行，`a` 跑全部，`q` 退出）；带参数则直接点名运行、结束即退出（任一失败退出码非 0），参数可以是菜单编号或类名（大小写不敏感）——想验证某一项能力时不必在 58 项菜单里找。
+不带参数启动后是交互菜单（反射列出全部示例，输入编号运行，`a` 跑全部，`q` 退出）；带参数则直接点名运行、结束即退出（任一失败退出码非 0），参数可以是菜单编号或类名（大小写不敏感）——想验证某一项能力时不必在 59 项菜单里找。
 
 | 套件 | 项数 | 覆盖 |
 | --- | ---: | --- |
-| 核心 | 41 | 静态门面与 `Axios.Reset`、实例创建、JSON / 表单 / multipart、params、Basic Auth、dynamic 请求与响应、text / arraybuffer、拦截器、错误与取消、连接池、预热（`Warmup` / `Prewarm`）、上传下载、getUri 与大小限制、进度限速、自定义 Handler、序列化替换（Newtonsoft / XML / 二进制）、DNS 切换、Bearer 令牌、请求签名、弹性重试、全局重试预算、幂等键、HTTP/2·3、可观测性、可替换观测、熔断、短路响应、响应缓存、命名共享池、尝试管线、并发对冲与备用端点、排队上限与背压、传输档、缓存身份键、响应对象上的正文 |
+| 核心 | 42 | 静态门面与 `Axios.Reset`、实例创建、JSON / 表单 / multipart、params、Basic Auth、dynamic 请求与响应、text / arraybuffer、拦截器、错误与取消、连接池、预热（`Warmup` / `Prewarm`）、上传下载、getUri 与大小限制、进度限速、自定义 Handler、序列化替换（Newtonsoft / XML / 二进制）、DNS 切换、Bearer 令牌、请求签名、弹性重试、全局重试预算、幂等键、HTTP/2·3、可观测性、可替换观测、熔断、短路响应、响应缓存、命名共享池、尝试管线、并发对冲与备用端点、排队上限与背压、传输档、缓存身份键、响应对象上的正文、请求构造链 |
 | 声明式 | 17 | GET 详情 / 列表、POST 创建、统一凭据扩展点与 `[AllowAnonymous]` / 本客户端自举取令牌、错误处理、全局日志、签名验签、流式响应（SSE / JSON 数组）、multipart 上传、单帧上限、接口级声明、接口级授权与校验、接口级 multipart、接口级流式、方法级编码（表单正文 / 查询集合格式）、值格式化（`[Format]` / `Serialization.ValueText` 优先级）、OpenAPI 导入（`axiosnet-gen` 默认生成请求模型，含 tag 分组 / 授权 / 表单 / multipart / 流式） |
 
 另有两个示例：
@@ -2769,15 +2806,15 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 2855 / 2842 | `net8.0` / `net6.0` | 5697 |
+| `AxiosNet.Tests`（核心 + 声明式） | 2869 / 2856 | `net8.0` / `net6.0` | 5725 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 58 / 52 | `net8.0` / `net472` | 110 |
-| **合计** | **3064 / 2963** | | **6027** |
+| **合计** | **3078 / 2977** | | **6055** |
 
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **93.5%**、分支覆盖率 **87.88%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **93.6%**、分支覆盖率 **87.92%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \
@@ -2804,7 +2841,7 @@ bash eng/aot-package-smoke.sh
 
 | 目录 | 覆盖范围 |
 | --- | --- |
-| `Client/` | 静态门面 `Axios`、实例选项与默认值、默认头、配置合并与六个配置分组 |
+| `Client/` | 静态门面 `Axios`、实例选项与默认值、默认头、配置合并与六个配置分组、请求构造链 |
 | `Requests/` | URL 与 params、请求体（JSON / 表单 / multipart）、响应解析与缓冲、流式响应、超时取消、Content-Type 解析 |
 | `Governance/` | 并发闸门、进度回调与限速、注释规范体检（12 条机检） |
 | `Resilience/` | 重试策略与计时、总预算（`Resilience.TotalTimeout`）、熔断状态机、短路响应 |
@@ -2891,7 +2928,7 @@ dotnet run -c Release --project test/AxiosNet.Benchmarks -- --filter '*' --isola
 │  ├─ AxiosNet.DependencyInjection/   # DI 扩展（独立包，同为三目标；Compatibility/ 放本包的 polyfill）
 │  ├─ AxiosNet.Cli/                   # 设计期工具 axiosnet-gen：OpenAPI / Swagger → 声明式 C#（见「从 OpenAPI 导入」）
 │  └─ Shared/                         # 三个项目共用的源文件（路径占位符文法 PathGrammar）
-├─ samples/                           # Simple（58 项）/ DI / Aot
+├─ samples/                           # Simple（59 项）/ DI / Aot
 ├─ eng/                               # CI 脚本（AOT 包消费 smoke，见「Native AOT 验证」）
 └─ test/
    ├─ AxiosNet.Tests/                  # 核心 + 声明式（目录 = 功能分类，见「构建与测试」）

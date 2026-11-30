@@ -346,6 +346,30 @@
   M:AxiosNet.AxiosClientOptions.Clone()
   M:AxiosNet.AxiosConfig.Clone()
   M:AxiosNet.AxiosConfig.SetQuery(System.String, System.Object)
+  M:AxiosNet.AxiosConfigExtensions.WithBasicAuth(AxiosNet.AxiosConfig, System.String, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithBearer(AxiosNet.AxiosConfig, System.String, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithBody(AxiosNet.AxiosConfig, System.Object)
+  M:AxiosNet.AxiosConfigExtensions.WithCancellation(AxiosNet.AxiosConfig, System.Threading.CancellationToken)
+  M:AxiosNet.AxiosConfigExtensions.WithCircuitBreaker(AxiosNet.AxiosConfig, System.Int32, System.TimeSpan)
+  M:AxiosNet.AxiosConfigExtensions.WithCircuitPolicy(AxiosNet.AxiosConfig, AxiosNet.Circuit.IAxiosCircuitPolicy)
+  M:AxiosNet.AxiosConfigExtensions.WithContentType(AxiosNet.AxiosConfig, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithCredential(AxiosNet.AxiosConfig, AxiosNet.AxiosCredential)
+  M:AxiosNet.AxiosConfigExtensions.WithHeader(AxiosNet.AxiosConfig, System.String, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithHeaders(AxiosNet.AxiosConfig, System.Collections.Generic.IEnumerable`1<System.Collections.Generic.KeyValuePair`2<System.String,System.String>>)
+  M:AxiosNet.AxiosConfigExtensions.WithIdempotencyKey(AxiosNet.AxiosConfig, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithMaxResponseBytes(AxiosNet.AxiosConfig, System.Nullable`1<System.Int64>)
+  M:AxiosNet.AxiosConfigExtensions.WithMethod(AxiosNet.AxiosConfig, System.Net.Http.HttpMethod)
+  M:AxiosNet.AxiosConfigExtensions.WithParams(AxiosNet.AxiosConfig, System.Object)
+  M:AxiosNet.AxiosConfigExtensions.WithQuery(AxiosNet.AxiosConfig, System.String, System.Object)
+  M:AxiosNet.AxiosConfigExtensions.WithResponseType(AxiosNet.AxiosConfig, AxiosNet.ResponseType)
+  M:AxiosNet.AxiosConfigExtensions.WithRetry(AxiosNet.AxiosConfig, System.Int32, System.Nullable`1<System.TimeSpan>)
+  M:AxiosNet.AxiosConfigExtensions.WithRetryPolicy(AxiosNet.AxiosConfig, AxiosNet.Retry.IAxiosRetryPolicy)
+  M:AxiosNet.AxiosConfigExtensions.WithTimeout(AxiosNet.AxiosConfig, System.TimeSpan)
+  M:AxiosNet.AxiosConfigExtensions.WithTotalTimeout(AxiosNet.AxiosConfig, System.Nullable`1<System.TimeSpan>)
+  M:AxiosNet.AxiosConfigExtensions.WithUrl(AxiosNet.AxiosConfig, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithoutCircuitBreaker(AxiosNet.AxiosConfig)
+  M:AxiosNet.AxiosConfigExtensions.WithoutHeader(AxiosNet.AxiosConfig, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithoutRetry(AxiosNet.AxiosConfig)
   M:AxiosNet.AxiosContent.Register(System.String, AxiosNet.Serialization.IContentSerializer)
   M:AxiosNet.AxiosContent.Unregister(System.String)
   M:AxiosNet.AxiosCredential.Basic(AxiosNet.AxiosAuth)
@@ -1118,6 +1142,7 @@ T:AxiosNet.AxiosConfig+ResilienceSettings [sealed class]
 T:AxiosNet.AxiosConfig+RetrySettings [sealed class]
 T:AxiosNet.AxiosConfig+SerializationSettings [sealed class]
 T:AxiosNet.AxiosConfig+TransportSettings [sealed class]
+T:AxiosNet.AxiosConfigExtensions [static]
 T:AxiosNet.AxiosContent [static]
 T:AxiosNet.AxiosContentType [static]
 T:AxiosNet.AxiosCredential [sealed class]

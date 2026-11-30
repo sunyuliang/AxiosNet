@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3064%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2963%20passed-success)](#build-and-test)
-[![coverage](https://img.shields.io/badge/coverage-93.5%25_(branch_87.88%25)-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3078%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2977%20passed-success)](#build-and-test)
+[![coverage](https://img.shields.io/badge/coverage-93.6%25_(branch_87.92%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [简体中文](README.md) | **English**
@@ -29,7 +29,7 @@ An axios-style HTTP client for .NET whose request API mirrors JS [axios](https:/
 | Group | Sections |
 | --- | --- |
 | Getting started | [Install](#install) · [Quick start](#quick-start) · [Common tasks](#common-tasks) · [Comparison with other HTTP clients](docs/http-client-comparison.md) |
-| Requests and responses | [Body and ContentType (JSON default)](#body-and-contenttype-json-default) · [Query parameters](#query-parameters) · [Forms and uploads](#forms-and-uploads) · [Streaming request bodies](#streaming-request-bodies) · [Response types and downloads](#response-types-and-downloads) · [Streaming responses](#streaming-responses) · [Request body compression](#request-body-compression) · [Timeouts and cancellation](#timeouts-and-cancellation) · [Progress, rate and size limits](#progress-rate-and-size-limits) · [Sending-request hook (signing / final request)](#sending-request-hook-signing--final-request) · [Raw response bytes](#raw-response-bytes) · [Methods and URLs](#methods-and-urls) · [In-flight concurrency cap](#in-flight-concurrency-cap) |
+| Requests and responses | [Body and ContentType (JSON default)](#body-and-contenttype-json-default) · [Query parameters](#query-parameters) · [Forms and uploads](#forms-and-uploads) · [Streaming request bodies](#streaming-request-bodies) · [Response types and downloads](#response-types-and-downloads) · [Streaming responses](#streaming-responses) · [Request body compression](#request-body-compression) · [Timeouts and cancellation](#timeouts-and-cancellation) · [Progress, rate and size limits](#progress-rate-and-size-limits) · [Sending-request hook (signing / final request)](#sending-request-hook-signing--final-request) · [Raw response bytes](#raw-response-bytes) · [Methods and URLs](#methods-and-urls) · [Config builder chain (fluent config)](#config-builder-chain-fluent-config) · [In-flight concurrency cap](#in-flight-concurrency-cap) |
 | Errors and configuration | [Errors](#errors) · [Configuration](#configuration) ([Configuration reference](#configuration-reference) / [Clients](#clients) / [Interceptors](#interceptors) / [Data transforms and serialization](#data-transforms-and-serialization) / [Connections and transport](#connections-and-transport) / [Observability](#observability)) |
 | Resilience and cache | [Resilience](#resilience) ([Retries](#retries) / [Circuit breaker](#circuit-breaker) / [Concurrent hedging](#concurrent-hedging) / [Backup endpoints](#backup-endpoints) / [Idempotency keys](#idempotency-keys) / [Attempt pipeline](#attempt-pipeline) / [Short circuit](#short-circuit)) · [Caching](#caching) |
 | Declarative | [Declarative client](#declarative-client) ([Model-based](#model-based-api) / [Interface-based](#interface-based-api) / [Value formatting](#value-formatting) / [OpenAPI import](#openapi-import) / [Credentials and token management](#credentials-and-token-management)) |
@@ -578,6 +578,43 @@ All seven verbs also have an overload that takes a full `AxiosConfig` (`GetAsync
   - the base query is inherited only when the reference path is empty (a query on the reference itself wins); a non-empty relative path drops the base query instead of silently appending it;
   - the base fragment is **always dropped**; a fragment carried by the relative reference is kept in the final URI (fragments are never sent to the server);
   - `GetUri` and the actual send share this resolution path, so they always agree.
+
+### Config builder chain (fluent config)
+
+Every item on `AxiosConfig` can be written in place with an extension method, so a chain can go straight into a send entry point instead of `new` plus a row of assignments:
+
+```csharp
+var config = new AxiosConfig()
+    .WithUrl("users")
+    .WithMethod(HttpMethod.Post)
+    .WithBearer(token)
+    .WithQuery("page", 2)
+    .WithBody(new { name = "ada" })
+    .WithTimeout(TimeSpan.FromSeconds(5))
+    .WithTotalTimeout(TimeSpan.FromSeconds(12))
+    .WithRetry(3)
+    .WithCircuitBreaker(5, TimeSpan.FromSeconds(10))
+    .WithIdempotencyKey();
+
+var created = await http.RequestAsync<User>(config);
+```
+
+| Group | Methods |
+| --- | --- |
+| Address and verb | `WithUrl` · `WithMethod` |
+| Headers | `WithHeader` · `WithHeaders` · `WithoutHeader` |
+| Auth | `WithBearer` · `WithBasicAuth` · `WithCredential` |
+| Query and body | `WithQuery` · `WithParams` · `WithBody` · `WithContentType` |
+| Budget and cancellation | `WithTimeout` · `WithTotalTimeout` · `WithCancellation` |
+| Response shape | `WithResponseType` · `WithMaxResponseBytes` |
+| Governance | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` |
+
+- Each method is `this AxiosConfig` → `AxiosConfig` and returns the **same instance**, not a copy; stash it in a variable and keep chaining later if that reads better.
+- **Only the config you pass in is touched**: no clone, no reading of instance defaults. Merging still happens inside the send pipeline, so items left off the chain still inherit the instance defaults — the chain is syntax, not a second config channel.
+- `WithoutHeader` / `WithoutRetry` / `WithoutCircuitBreaker` write an explicit "off" marker that takes effect after merging, which is how they suppress a host instance's default header or policy. Deleting the header off `config.Headers` directly cannot do that: instance default headers only arrive during merging.
+- Value ranges are not validated here: a negative timeout or retry count is still rejected by the pre-send validation with `ERR_BAD_OPTION_VALUE`, at the same point as a plain property assignment.
+- `WithUrl` rejects `null` / blank (pass `"/"` to request `BaseAddress` itself); `WithBearer` writes the `Transport.Auth` slot, so combining it with an explicit `Authorization` header reports a config conflict before sending.
+- The same methods work on `client.Defaults` for instance defaults, or with overloads such as `GetAsync(url, config)`.
 
 ### In-flight concurrency cap
 
@@ -2731,7 +2768,7 @@ builder.Services.AddApiClient("b", "https://b.example.com", configure: c => c.Cr
 
 ### Samples
 
-[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) is an offline console sample with a built-in `TcpListener` demo server — **58 items**:
+[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) is an offline console sample with a built-in `TcpListener` demo server — **59 items**:
 
 ```bash
 dotnet run --project samples/AxiosNet.Simple
@@ -2740,11 +2777,11 @@ dotnet run --project samples/AxiosNet.Simple -- RetryExample        # run one sa
 dotnet run --project samples/AxiosNet.Simple -- 12 33               # run several by menu number
 ```
 
-With no arguments it opens an interactive menu (reflection lists every sample; type a number to run, `a` for all, `q` to quit). With arguments it runs them and exits (non-zero exit code if any failed); an argument is a menu number or a class name (case-insensitive) — no need to hunt through 58 entries to check one capability.
+With no arguments it opens an interactive menu (reflection lists every sample; type a number to run, `a` for all, `q` to quit). With arguments it runs them and exits (non-zero exit code if any failed); an argument is a menu number or a class name (case-insensitive) — no need to hunt through 59 entries to check one capability.
 
 | Suite | Items | Coverage |
 | --- | ---: | --- |
-| Core | 41 | Static facade and `Axios.Reset`, instance creation, JSON / form / multipart, params, Basic auth, dynamic requests and responses, text / arraybuffer, interceptors, errors and cancellation, connection pool, warm-up (`Warmup` / `Prewarm`), upload and download, getUri and size limits, progress and rate limiting, custom handler, serializer replacement (Newtonsoft / XML / binary), DNS refresh, bearer token, request signing, resilient retries, global retry budget, idempotency keys, HTTP/2·3, observability, replaceable telemetry, circuit breaker, short circuit, response cache, named shared pool, attempt pipeline, concurrent hedging and backup endpoints, queue cap and backpressure, transport profiles, cache identity keys, raw body on the response object |
+| Core | 42 | Static facade and `Axios.Reset`, instance creation, JSON / form / multipart, params, Basic auth, dynamic requests and responses, text / arraybuffer, interceptors, errors and cancellation, connection pool, warm-up (`Warmup` / `Prewarm`), upload and download, getUri and size limits, progress and rate limiting, custom handler, serializer replacement (Newtonsoft / XML / binary), DNS refresh, bearer token, request signing, resilient retries, global retry budget, idempotency keys, HTTP/2·3, observability, replaceable telemetry, circuit breaker, short circuit, response cache, named shared pool, attempt pipeline, concurrent hedging and backup endpoints, queue cap and backpressure, transport profiles, cache identity keys, raw body on the response object, config builder chain |
 | Declarative | 17 | GET detail / list, POST create, the unified credential provider with `[AllowAnonymous]` / same-client token bootstrap, error handling, global logging, signing, streaming (SSE / JSON array), multipart upload, frame cap, interface declarations, interface authorization and validation, interface multipart, interface streaming, method-level encoding (form body / query collection format), value formatting (`[Format]` / `Serialization.ValueText` priority), OpenAPI import (`axiosnet-gen` emits request models by default: tag grouping / authorization / form / multipart / streaming) |
 
 Two more samples:
@@ -2768,15 +2805,15 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 2855 / 2842 | `net8.0` / `net6.0` | 5697 |
+| `AxiosNet.Tests` (core + declarative) | 2869 / 2856 | `net8.0` / `net6.0` | 5725 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 58 / 52 | `net8.0` / `net472` | 110 |
-| **Total** | **3064 / 2963** | | **6027** |
+| **Total** | **3078 / 2977** | | **6055** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
-Line coverage **93.5%**, branch coverage **87.88%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
+Line coverage **93.6%**, branch coverage **87.92%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \
@@ -2803,7 +2840,7 @@ The folder layout of `test/AxiosNet.Tests` is the feature list — pick the fold
 
 | Folder | What it covers |
 | --- | --- |
-| `Client/` | Static facade `Axios`, instance options and defaults, default headers, config merging and the six config groups |
+| `Client/` | Static facade `Axios`, instance options and defaults, default headers, config merging and the six config groups, config builder chain |
 | `Requests/` | URLs and params, request bodies (JSON / form / multipart), response parsing and buffering, streaming, timeouts and cancellation, Content-Type parsing |
 | `Governance/` | Concurrency gate, progress callbacks and rate limiting, comment-policy audit (12 checks) |
 | `Resilience/` | Retry policies and timing, whole-request budget (`Resilience.TotalTimeout`), circuit-breaker state machine, short circuits |
@@ -2890,7 +2927,7 @@ For a cross-implementation comparison see [`test/AxiosNet.Comparison`](test/Axio
 │  ├─ AxiosNet.DependencyInjection/   # DI extensions (separate package, tri-target too; Compatibility/ holds its polyfills)
 │  ├─ AxiosNet.Cli/                   # design-time tool axiosnet-gen: OpenAPI / Swagger → declarative C# (see "OpenAPI import")
 │  └─ Shared/                         # source files shared by three projects (path placeholder grammar)
-├─ samples/                           # Simple (58 items) / DI / Aot
+├─ samples/                           # Simple (59 items) / DI / Aot
 ├─ eng/                               # CI scripts (AOT package-consumer smoke, see "Native AOT verification")
 └─ test/
    ├─ AxiosNet.Tests/                  # core + declarative (folders = feature groups, see "Build and test")
