@@ -206,7 +206,7 @@ namespace AxiosNet.SourceGen
                 }
 
                 // 声明管线已覆盖本编译里的非泛型接口；调用点补齐「其它程序集里的接口」与闭合泛型实例。
-                if (named.IsUnboundGenericType || HasTypeParameter(named))
+                if (named.IsUnboundGenericType || named.ContainsTypeParameter())
                 {
                     continue;
                 }
@@ -242,7 +242,7 @@ namespace AxiosNet.SourceGen
             var hintName = "AxiosNet.InterfaceProxy." + className + ".g.cs";
             var interfaceExpression = TypeFormats.Display(symbol);
             // 外层类型是开放泛型时，接口自身没有类型参数却仍含未替换的 T：同样只能由闭合调用点生成。
-            var openGeneric = !fromCallSite && HasTypeParameter(symbol);
+            var openGeneric = !fromCallSite && symbol.ContainsTypeParameter();
             var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
             var blocked = false;
 
@@ -1245,35 +1245,6 @@ namespace AxiosNet.SourceGen
                 MaxClassNamePrefix);
         }
 
-        /// <summary>接口（含闭合泛型的类型实参）是否仍含未替换的类型参数。</summary>
-        private static bool HasTypeParameter(ITypeSymbol type)
-        {
-            switch (type)
-            {
-                case ITypeParameterSymbol:
-                    return true;
-                case IArrayTypeSymbol array:
-                    return HasTypeParameter(array.ElementType);
-                case INamedTypeSymbol named:
-                    if (named.ContainingType is not null && HasTypeParameter(named.ContainingType))
-                    {
-                        return true;
-                    }
-
-                    foreach (var argument in named.TypeArguments)
-                    {
-                        if (HasTypeParameter(argument))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
-                default:
-                    return false;
-            }
-        }
-
         /// <summary>接口可生成性：file-local、外层泛型、访问级别（类型实参在闭合类型上逐项检查）。</summary>
         private static string? GetInterfaceUnsupportedReason(INamedTypeSymbol symbol, Compilation compilation)
         {
@@ -1292,7 +1263,7 @@ namespace AxiosNet.SourceGen
             }
 
             // 开放泛型声明由 AXA011 单独提示；闭合类型逐项检查类型实参与外层类型的可见性。
-            if (!HasTypeParameter(symbol) && !IsTypeAccessible(symbol, compilation.Assembly))
+            if (!symbol.ContainsTypeParameter() && !IsTypeAccessible(symbol, compilation.Assembly))
             {
                 return $"接口 {symbol.ToDisplayString()} 的类型实参对生成代码不可见";
             }

@@ -59,11 +59,6 @@ internal static class ReflectionCache
     /// <typeparam name="TValue">缓存值类型。</typeparam>
     /// <param name="cache">要检查的缓存。</param>
     private static void Trim<TValue>(ConcurrentDictionary<PropertyInfo, TValue> cache)
-    {
         // 只在未命中时调一次 Count。
-        if (cache.Count >= ClearThreshold)
-        {
-            cache.Clear();
-        }
-    }
+        => ClearOnFull.Check(cache, ClearThreshold);
 }

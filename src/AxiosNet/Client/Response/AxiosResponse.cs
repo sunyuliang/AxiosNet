@@ -151,12 +151,7 @@ public class AxiosResponse
 
         copy.Headers = headers;
 
-        // 字节是原始正文的唯一来源：先搬字节（会作废文本），已解码的文本再原样带过去。
-        copy.SetRawBody(_rawBody, _rawBodyCharSet, _rawBodyEncoding);
-        if (_rawText is { } text)
-        {
-            copy.RawText = text;
-        }
+        CopyRawBodyTo(copy);
 
         return copy;
     }
@@ -177,14 +172,23 @@ public class AxiosResponse
             Request = Request
         };
 
-        // 字节是原始正文的唯一来源：先搬字节（会作废文本），已解码的文本再原样带过去。
-        typed.SetRawBody(_rawBody, _rawBodyCharSet, _rawBodyEncoding);
-        if (_rawText is { } text)
-        {
-            typed.RawText = text;
-        }
+        CopyRawBodyTo(typed);
 
         return typed;
+    }
+
+    /// <summary>
+    /// 把原始正文搬到另一个响应实例：字节是唯一来源，先搬字节（会作废文本），已解码的文本再原样带过去。
+    /// </summary>
+    /// <param name="target">接收正文的响应实例。</param>
+    /// <remarks>两个复制出口共用这一段，避免新增出口时漏搬 <c>_rawBodyCharSet</c> / <c>_rawBodyEncoding</c> 而静默按 UTF-8 解码。</remarks>
+    private void CopyRawBodyTo(AxiosResponse target)
+    {
+        target.SetRawBody(_rawBody, _rawBodyCharSet, _rawBodyEncoding);
+        if (_rawText is { } text)
+        {
+            target.RawText = text;
+        }
     }
 }
 

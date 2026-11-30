@@ -114,6 +114,7 @@ public sealed partial class AxiosClient
             var plan = BuildRequestPlan(config);
 
             // 阶段 5.5：缓存 —— 命中不发请求；未命中时同键并发只发一次。
+            // 缓存未启用时整段跳过：不付单飞登记与结构体赋值的固定开销。
             if (config.Caching is { } configuredCache && configuredCache.CanHandle(config))
             {
                 cache = configuredCache;
@@ -211,14 +212,7 @@ public sealed partial class AxiosClient
             // 记录后原样抛出；观测异常已被派发层兜住。
             telemetry.RequestFailed(config, telemetryUri, ex);
 
-            // 声明式入口的装配失败改判：原始异常仍是 Cause，对外错误码由声明方决定（见 ConstructionFailureMap）。
-            // 本次请求的改判器优先，异常自身带的配置只做兜底。
-            if (ex is AxiosException { IsRequestConstructionFailure: true } constructionFailure
-                && (constructionFailureMap ?? constructionFailure.Config?.ConstructionFailureMap) is { } map)
-            {
-                throw map(constructionFailure);
-            }
-
+            ThrowIfConstructionFailureRemapped(ex, constructionFailureMap);
             throw;
         }
         finally
@@ -239,6 +233,19 @@ public sealed partial class AxiosClient
                 // 在途计数是 Dispose 的等待条件。
                 ReleaseInFlight();
             }
+        }
+    }
+
+    /// <summary>声明式入口的装配失败改判：原始异常仍是 <c>Cause</c>，对外错误码由声明方决定。</summary>
+    /// <param name="ex">本次请求抛出的异常。</param>
+    /// <param name="perRequestMap">本次请求的改判器，优先于异常自身配置携带的那份。</param>
+    /// <remarks>见 <c>ConstructionFailureMap</c>：只在 <c>IsRequestConstructionFailure</c> 为真时改判，其余异常不受影响。</remarks>
+    private static void ThrowIfConstructionFailureRemapped(Exception ex, Func<AxiosException, AxiosException>? perRequestMap)
+    {
+        if (ex is AxiosException { IsRequestConstructionFailure: true } constructionFailure
+            && (perRequestMap ?? constructionFailure.Config?.ConstructionFailureMap) is { } map)
+        {
+            throw map(constructionFailure);
         }
     }
 

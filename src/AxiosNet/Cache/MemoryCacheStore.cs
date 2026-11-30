@@ -17,6 +17,8 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
     private readonly long _maxBytes;
     // 当前近似占用字节数。
     private long _bytes;
+    // 当前条目数：与条目表同步维护，容量判定直接读它（ConcurrentDictionary.Count 要取全部桶锁）。
+    private int _count;
 
     /// <summary>构造一份内存存储。</summary>
     /// <param name="maxEntries">条目上限，必须大于零。</param>
@@ -45,7 +47,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
     public long MaxBytes => _maxBytes;
 
     /// <summary>当前条目数（可能含已过期但还没被清掉的条目）。</summary>
-    public int Count => _entries.Count;
+    public int Count => Volatile.Read(ref _count);
 
     /// <summary>当前近似占用字节数（含已过期但还没被清掉的条目）。</summary>
     public long ApproximateBytes => Interlocked.Read(ref _bytes);
@@ -72,6 +74,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
                 if (_entries.TryRemove(new KeyValuePair<string, Entry>(key, entry)))
                 {
                     Interlocked.Add(ref _bytes, -entry.Size);
+                    Interlocked.Decrement(ref _count);
                 }
             }
         }
@@ -125,10 +128,19 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
                 }
 
                 existing = purgedExisting;
+
+                // 键本身可能刚被当作过期条目清掉，占位判定要跟着刷新。
+                exists = purgedExists;
             }
 
             _entries[key] = new Entry(entry, expiresAt, size);
             Interlocked.Add(ref _bytes, size - (existing?.Size ?? 0));
+
+            // 只有「键原先不存在」才占新槽位。
+            if (!exists)
+            {
+                Interlocked.Increment(ref _count);
+            }
         }
 
         return default;
@@ -146,6 +158,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
             }
 
             Interlocked.Add(ref _bytes, -removed.Size);
+            Interlocked.Decrement(ref _count);
             return new ValueTask<bool>(true);
         }
     }
@@ -157,6 +170,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
         {
             _entries.Clear();
             Interlocked.Exchange(ref _bytes, 0);
+            Interlocked.Exchange(ref _count, 0);
         }
 
         return default;
@@ -168,7 +182,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
     /// <param name="bytesBefore">写入前的占用字节（覆盖已有键时已扣掉旧条目）。</param>
     /// <remarks>两侧都按「写入后不超过上限」判。</remarks>
     private bool HasRoom(bool exists, long size, long bytesBefore)
-        => (exists ? _entries.Count : _entries.Count + 1) <= _maxEntries
+        => (exists ? Volatile.Read(ref _count) : Volatile.Read(ref _count) + 1) <= _maxEntries
            && (_maxBytes == 0 || bytesBefore + size <= _maxBytes);
 
     /// <summary>在写锁内清掉全部过期条目（含带校验器的：容量压力下它们同样要让位）；清完由调用方重新判容量。</summary>
@@ -181,6 +195,7 @@ public sealed class MemoryCacheStore : IAxiosCacheStore, IAxiosCacheRevalidation
                 && _entries.TryRemove(new KeyValuePair<string, Entry>(pair.Key, pair.Value)))
             {
                 Interlocked.Add(ref _bytes, -pair.Value.Size);
+                Interlocked.Decrement(ref _count);
             }
         }
     }

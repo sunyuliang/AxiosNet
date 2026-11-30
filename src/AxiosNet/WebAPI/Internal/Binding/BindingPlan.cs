@@ -201,6 +201,11 @@ internal sealed class BindingPlan
     /// <summary>把全部请求头绑定写进配置；属性 / 参数上的头压过声明级同名项（含「只写名字 = 删除」的声明）。</summary>
     public void ApplyHeaders(object target, AxiosConfig config, Func<object?, ValueTextChannel, string?>? formatter)
     {
+        if (_headerBindings.Length == 0 && _headerCollections.Length == 0)
+        {
+            return;
+        }
+
         foreach (var binding in _headerBindings)
         {
             var value = binding.Source.GetValue(target);

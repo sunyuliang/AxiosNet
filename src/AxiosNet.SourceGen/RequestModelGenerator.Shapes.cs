@@ -505,7 +505,7 @@ namespace AxiosNet.SourceGen
                     return;
                 }
 
-                if (ContainsTypeParameter(type) || ContainsAnonymousType(type))
+                if (type.ContainsTypeParameter() || ContainsAnonymousType(type))
                 {
                     // 匿名类型实参在源码里写不出名字（Collect 无法为它们生成形状）；匿名对象本身走样本通道。
                     return;
@@ -628,7 +628,7 @@ namespace AxiosNet.SourceGen
             // 匿名类型收敛成形状；泛型上下文里的匿名类型直接放弃（模块初始化器无法构造样本）。
             private void AddAnonymousShape(INamedTypeSymbol anonymous, Location location, bool reportInaccessible)
             {
-                if (ContainsTypeParameter(anonymous))
+                if (anonymous.ContainsTypeParameter())
                 {
                     // 泛型上下文里的匿名类型（成员类型含类型参数）无法在模块初始化器里构造样本。
                     return;
@@ -727,7 +727,7 @@ namespace AxiosNet.SourceGen
                     return IsSampleable(type) ? "default(" + TypeFormats.Display(type) + ")" : null;
                 }
 
-                if (ContainsTypeParameter(anonymous))
+                if (anonymous.ContainsTypeParameter())
                 {
                     return null;
                 }
@@ -754,7 +754,7 @@ namespace AxiosNet.SourceGen
                     TypeKind.Pointer => false,
                     TypeKind.FunctionPointer => false,
                     TypeKind.TypeParameter => false,
-                    _ => type is not INamedTypeSymbol { IsRefLikeType: true } && !ContainsTypeParameter(type)
+                    _ => type is not INamedTypeSymbol { IsRefLikeType: true } && !type.ContainsTypeParameter()
                 };
 
             // JsonIgnore 在 override 链上也算：基类属性标了忽略，派生类的同名属性同样不进形状。
@@ -819,30 +819,6 @@ namespace AxiosNet.SourceGen
             => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
                 ? type.TypeArguments[0] as INamedTypeSymbol
                 : null;
-
-        // 递归看数组元素与泛型实参：含类型参数就无法烘焙出具体形状。
-        private static bool ContainsTypeParameter(ITypeSymbol type)
-        {
-            switch (type)
-            {
-                case ITypeParameterSymbol _:
-                    return true;
-                case IArrayTypeSymbol array:
-                    return ContainsTypeParameter(array.ElementType);
-                case INamedTypeSymbol named:
-                    foreach (var argument in named.TypeArguments)
-                    {
-                        if (ContainsTypeParameter(argument))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return named.ContainingType is not null && ContainsTypeParameter(named.ContainingType);
-                default:
-                    return false;
-            }
-        }
 
         // 递归看是否含匿名类型：匿名类型既不能出现在公开签名上，也构造不出样本。
         private static bool ContainsAnonymousType(ITypeSymbol type)

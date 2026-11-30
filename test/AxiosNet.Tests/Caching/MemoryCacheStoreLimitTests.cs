@@ -102,4 +102,46 @@ public sealed class MemoryCacheStoreLimitTests
         Assert.Equal(150, store.ApproximateBytes);
         Assert.Equal(1, store.Count);
     }
+
+    /// <summary>
+    /// 容量压力下被清掉的恰好是「本次要写入的那个键」时，<see cref="MemoryCacheStore.Count"/> 必须跟着变成 1。
+    /// </summary>
+    /// <remarks>
+    /// 这条路径只在 <c>exists</c> 为真、且仅字节维度超限时才可达：清理过期条目会把该键本身删掉，
+    /// 于是它不再是「覆盖」而是「占新槽位」。若容量判定沿用清理前的占位结论，计数会漏加 1 并长期偏低。
+    /// </remarks>
+    [Fact]
+    public async Task Count_StaysExact_WhenPurgeDropsTheKeyBeingWritten()
+    {
+        var store = new MemoryCacheStore(maxEntries: 8, maxBytes: 1000);
+
+        // 5 × 100B 短存（随后全部过期）+ 1 × 400B 长存 = 900B，余量只剩 100B。
+        for (var i = 0; i < 5; i++)
+        {
+            await store.SetAsync($"e{i}", Body(100), TimeSpan.FromMilliseconds(1), CancellationToken.None);
+        }
+
+        await store.SetAsync("p", Body(400), TimeSpan.FromMinutes(1), CancellationToken.None);
+        Assert.Equal(6, store.Count);
+
+        await Task.Delay(50);
+
+        // 重写 e0 成 300B：字节不够 → 清过期条目（e0 自身也在其中）→ 清完放得下。
+        await store.SetAsync("e0", Body(300), TimeSpan.FromMinutes(1), CancellationToken.None);
+
+        Assert.Equal(700, store.ApproximateBytes);
+
+        // 真值核对：Count 必须等于实际可命中的条目数。
+        var alive = 0;
+        foreach (var key in new[] { "e0", "e1", "e2", "e3", "e4", "p" })
+        {
+            if (await store.GetAsync(key, CancellationToken.None) is not null)
+            {
+                alive++;
+            }
+        }
+
+        Assert.Equal(alive, store.Count);
+        Assert.Equal(2, store.Count);
+    }
 }

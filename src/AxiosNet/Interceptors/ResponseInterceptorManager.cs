@@ -20,12 +20,7 @@ internal sealed record ResponseInterceptor(
 /// </summary>
 public sealed class ResponseInterceptorManager
 {
-    private readonly List<ResponseInterceptor> _interceptors = new();
-    // 单调递增的拦截器编号（Eject 用），只增不复用。
-    private int _nextId;
-
-    // 快照缓存：注册 / 弹出 / 清空时失效。
-    private ResponseInterceptor[]? _snapshot;
+    private readonly InterceptorStore<ResponseInterceptor> _store = new();
 
     /// <summary>注册异步拦截器，返回拦截器 id（可用于 Eject）。</summary>
     public int Use(
@@ -33,13 +28,7 @@ public sealed class ResponseInterceptorManager
         Func<Exception, Task<AxiosResponse>>? onRejected = null)
     {
         ArgumentNullException.ThrowIfNull(onFulfilled);
-        lock (_interceptors)
-        {
-            var id = ++_nextId;
-            _interceptors.Add(new ResponseInterceptor(id, onFulfilled, onRejected));
-            Volatile.Write(ref _snapshot, null);
-            return id;
-        }
+        return _store.Add(id => new ResponseInterceptor(id, onFulfilled, onRejected));
     }
 
     /// <summary>注册同步拦截器（内部包成已完成任务）。</summary>
@@ -52,64 +41,14 @@ public sealed class ResponseInterceptorManager
     }
 
     /// <summary>移除指定拦截器（对应 axios eject）。</summary>
-    public bool Eject(int id)
-    {
-        lock (_interceptors)
-        {
-            var removed = _interceptors.RemoveAll(i => i.Id == id) > 0;
-            if (removed)
-            {
-                Volatile.Write(ref _snapshot, null);
-            }
-
-            return removed;
-        }
-    }
+    public bool Eject(int id) => _store.Remove(id, static item => item.Id);
 
     /// <summary>移除全部拦截器。</summary>
-    public void Clear()
-    {
-        lock (_interceptors)
-        {
-            _interceptors.Clear();
-            Volatile.Write(ref _snapshot, null);
-        }
-    }
+    public void Clear() => _store.Clear();
 
     /// <summary>当前拦截器数量。</summary>
-    public int Count
-    {
-        get
-        {
-            lock (_interceptors)
-            {
-                return _interceptors.Count;
-            }
-        }
-    }
+    public int Count => _store.Count;
 
     /// <summary>取不可变快照：稳态无锁，重建在锁内复查一次。</summary>
-    internal ResponseInterceptor[] Snapshot()
-    {
-        // 稳态零锁：快照是不可变数组。
-        var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is not null)
-        {
-            return snapshot;
-        }
-
-        lock (_interceptors)
-        {
-            // 锁内复查：多条线程同时排队时只重建一次。
-            snapshot = Volatile.Read(ref _snapshot);
-            if (snapshot is not null)
-            {
-                return snapshot;
-            }
-
-            snapshot = _interceptors.ToArray();
-            Volatile.Write(ref _snapshot, snapshot);
-            return snapshot;
-        }
-    }
+    internal ResponseInterceptor[] Snapshot() => _store.Snapshot(reversed: false);
 }

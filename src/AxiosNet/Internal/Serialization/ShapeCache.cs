@@ -74,10 +74,7 @@ internal static class ShapeCache
         var shape = ObjectShapeReflection.Create(type);
 
         // Count 会取全部锁，只在未命中时调。
-        if (Cache.Count >= ClearThreshold)
-        {
-            Cache.Clear();
-        }
+        ClearOnFull.Check(Cache, ClearThreshold);
 
         return Cache.GetOrAdd(type, shape);
     }
