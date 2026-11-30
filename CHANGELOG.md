@@ -12,6 +12,11 @@
 
 - 服务端证书校验的 `CertificateValidationOptions`（`RevocationMode` / `RevocationFlag` / `AllowAiaDownloads`），挂在 `ConnectionPoolOptions.CertificateValidation` 与 `ConnectionTransportOptions.CertificateValidation` 上：给服务端证书补吊销检查（CRL / OCSP）。默认 `NoCheck`，与运行时原有行为一致；设 `Online` 即接近浏览器的校验口径。net8.0 直接落到 `SslClientAuthenticationOptions.CertificateChainPolicy`；net6.0 与 netstandard2.0 在验证回调里重建链，`AllowAiaDownloads = false` 在这两个目标上无法生效（AIA 下载发生在运行时那一轮建链），建池时报 `ERR_BAD_OPTION_VALUE` —— 能关 AIA 下载的只有 net8.0。
   链策略固定带 `serverAuth` 用途：赋值 `CertificateChainPolicy` 会整体替换运行时策略，漏掉它等于放开证书用途校验。
+- `AxiosConfigExtensions.WithoutIdempotencyKey()`：在调用点压住实例上默认打开的幂等键（此前请求构造链只能开、不能关）。
+
+### Fixed
+
+- `AxiosDynamic.CopyTo` 在「空集合 + 起始下标超出目标数组长度」时不再当成「拷 0 个」放过，按 `ICollection<T>` 契约抛 `ArgumentException`（与 `List<T>.CopyTo` 一致）。
 
 ## [1.8.1] - 2026-11-27
 

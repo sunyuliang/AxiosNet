@@ -43,6 +43,7 @@ public sealed class ConfigFluentTests
         Assert.Same(config, config.WithCircuitPolicy(null));
         Assert.Same(config, config.WithoutCircuitBreaker());
         Assert.Same(config, config.WithIdempotencyKey());
+        Assert.Same(config, config.WithoutIdempotencyKey());
     }
 
     [Fact]
@@ -248,6 +249,20 @@ public sealed class ConfigFluentTests
         await http.RequestAsync(new AxiosConfig().WithUrl("x").WithIdempotencyKey("key-abc"));
 
         Assert.Equal("key-abc", server.Received[0].Headers["Idempotency-Key"]);
+    }
+
+    /// <summary>实例默认开了幂等键时，链上的 <c>WithoutIdempotencyKey</c> 必须把它压住。</summary>
+    [Fact]
+    public async Task WithoutIdempotencyKey_OverridesInstanceDefault()
+    {
+        await using var server = TestHttpServer.Start(_ => Json());
+
+        using var http = new AxiosClient(new AxiosConfig { BaseAddress = server.Url }
+            .WithIdempotencyKey("instance-key"));
+
+        await http.RequestAsync(new AxiosConfig().WithUrl("x").WithoutIdempotencyKey());
+
+        Assert.False(server.Received[0].Headers.ContainsKey("Idempotency-Key"));
     }
 
     [Fact]

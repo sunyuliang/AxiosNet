@@ -129,6 +129,14 @@ public sealed partial class AxiosDynamic : IDynamicMetaObjectProvider, IDictiona
         }
 
         var count = Count;
+        if (arrayIndex > array.Length)
+        {
+            // 空集合也要拒：与 List<T>.CopyTo / Array.Copy 一致，下标超界是参数错误而不是「拷 0 个」。
+            throw new ArgumentException(
+                $"起始下标 {arrayIndex} 超出目标数组长度 {array.Length}。",
+                nameof(arrayIndex));
+        }
+
         if (array.Length - arrayIndex < count)
         {
             throw new ArgumentException(

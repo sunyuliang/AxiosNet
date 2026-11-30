@@ -45,5 +45,5 @@ public sealed class RequestInterceptorManager
     public int Count => _store.Count;
 
     /// <summary>快照并按 axios 规则逆序（后注册的先执行）；无变更时复用缓存。</summary>
-    internal RequestInterceptor[] SnapshotReversed() => _store.Snapshot(reversed: true);
+    internal RequestInterceptor[] SnapshotReversed() => _store.SnapshotReversed();
 }

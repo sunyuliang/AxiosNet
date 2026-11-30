@@ -370,6 +370,7 @@
   M:AxiosNet.AxiosConfigExtensions.WithUrl(AxiosNet.AxiosConfig, System.String)
   M:AxiosNet.AxiosConfigExtensions.WithoutCircuitBreaker(AxiosNet.AxiosConfig)
   M:AxiosNet.AxiosConfigExtensions.WithoutHeader(AxiosNet.AxiosConfig, System.String)
+  M:AxiosNet.AxiosConfigExtensions.WithoutIdempotencyKey(AxiosNet.AxiosConfig)
   M:AxiosNet.AxiosConfigExtensions.WithoutRetry(AxiosNet.AxiosConfig)
   M:AxiosNet.AxiosContent.Register(System.String, AxiosNet.Serialization.IContentSerializer)
   M:AxiosNet.AxiosContent.Unregister(System.String)

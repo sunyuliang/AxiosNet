@@ -103,7 +103,8 @@ internal static class UrlBuilder
         }
     }
 
-    /// <summary>URL 长度上限（65519 字符），超过抛 <c>ERR_INVALID_URL</c>；.NET 10 起 <see cref="Uri"/> 不再限制。</summary>
+    /// <summary>路径与查询串的长度上限（65519 字符），超过抛 <c>ERR_INVALID_URL</c>；.NET 10 起 <see cref="Uri"/> 不再限制。</summary>
+    /// <remarks>只量拼接后的 path+query，不含 baseAddress 的 scheme / host / 端口。</remarks>
     private const int MaxUrlLength = 65519;
 
     /// <summary>URI 缓存条目上限（256），满了整表清空。</summary>

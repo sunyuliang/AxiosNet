@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3106%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3005%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-93.74%25_(branch_88.20%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3110%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3009%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-93.77%25_(branch_88.18%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -609,11 +609,11 @@ var created = await http.RequestAsync<User>(config);
 | 查询与正文 | `WithQuery` · `WithParams` · `WithBody` · `WithContentType` |
 | 预算与取消 | `WithTimeout` · `WithTotalTimeout` · `WithCancellation` |
 | 响应形态 | `WithResponseType` · `WithMaxResponseBytes` |
-| 治理 | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` |
+| 治理 | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` · `WithoutIdempotencyKey` |
 
 - 每个方法都是 `this AxiosConfig` → `AxiosConfig`，返回的是**同一个实例**而非副本；中途存进变量、之后接着往下链都可以。
 - **只改传入的那份配置**：不克隆、不读实例默认值。合并照旧发生在发送管线里，所以链上没写的项仍然取实例默认值——链式只是写法，不是另一条配置通道。
-- `WithoutHeader` / `WithoutRetry` / `WithoutCircuitBreaker` 写的是「显式关闭」标记，在合并之后生效，因此能压住宿主实例上的默认头与默认策略；直接对 `config.Headers` 删同名头做不到这一点（实例默认头是合并时才加进来的）。
+- `WithoutHeader` / `WithoutRetry` / `WithoutCircuitBreaker` / `WithoutIdempotencyKey` 写的是「显式关闭」标记，在合并之后生效，因此能压住宿主实例上的默认头与默认策略；直接对 `config.Headers` 删同名头做不到这一点（实例默认头是合并时才加进来的）。
 - 取值范围不在这里校验：负的超时、负的重试次数仍由发送前校验以 `ERR_BAD_OPTION_VALUE` 拒绝，与直接给属性赋值同一时机。
 - `WithUrl` 拒绝 `null` / 空白（要请求 `BaseAddress` 本身请传 `"/"`）；`WithBearer` 写的是 `Transport.Auth` 槽位，与显式 `Authorization` 头同时设置会在发送前报配置冲突。
 - 同一套方法也能写在 `client.Defaults` 上作实例默认值，或配 `GetAsync(url, config)` 这类重载使用。
@@ -2845,14 +2845,14 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 2890 / 2876 | `net8.0` / `net6.0` | 5766 |
+| `AxiosNet.Tests`（核心 + 声明式） | 2894 / 2880 | `net8.0` / `net6.0` | 5774 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 65 / 60 | `net8.0` / `net472` | 125 |
-| **合计** | **3106 / 3005** | | **6111** |
+| **合计** | **3110 / 3009** | | **6119** |
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **93.74%**、分支覆盖率 **88.20%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **93.77%**、分支覆盖率 **88.18%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

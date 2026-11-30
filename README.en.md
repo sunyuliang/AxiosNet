@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3106%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3005%20passed-success)](#build-and-test)
-[![coverage](https://img.shields.io/badge/coverage-93.74%25_(branch_88.20%25)-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3110%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3009%20passed-success)](#build-and-test)
+[![coverage](https://img.shields.io/badge/coverage-93.77%25_(branch_88.18%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [简体中文](README.md) | **English**
@@ -607,7 +607,7 @@ var created = await http.RequestAsync<User>(config);
 | Query and body | `WithQuery` · `WithParams` · `WithBody` · `WithContentType` |
 | Budget and cancellation | `WithTimeout` · `WithTotalTimeout` · `WithCancellation` |
 | Response shape | `WithResponseType` · `WithMaxResponseBytes` |
-| Governance | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` |
+| Governance | `WithRetry` · `WithRetryPolicy` · `WithoutRetry` · `WithCircuitBreaker` · `WithCircuitPolicy` · `WithoutCircuitBreaker` · `WithIdempotencyKey` · `WithoutIdempotencyKey` |
 
 - Each method is `this AxiosConfig` → `AxiosConfig` and returns the **same instance**, not a copy; stash it in a variable and keep chaining later if that reads better.
 - **Only the config you pass in is touched**: no clone, no reading of instance defaults. Merging still happens inside the send pipeline, so items left off the chain still inherit the instance defaults — the chain is syntax, not a second config channel.
@@ -2844,15 +2844,15 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 2890 / 2876 | `net8.0` / `net6.0` | 5766 |
+| `AxiosNet.Tests` (core + declarative) | 2894 / 2880 | `net8.0` / `net6.0` | 5774 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 65 / 60 | `net8.0` / `net472` | 125 |
-| **Total** | **3106 / 3005** | | **6111** |
+| **Total** | **3110 / 3009** | | **6119** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
-Line coverage **93.74%**, branch coverage **88.20%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
+Line coverage **93.77%**, branch coverage **88.18%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

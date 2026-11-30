@@ -50,5 +50,5 @@ public sealed class ResponseInterceptorManager
     public int Count => _store.Count;
 
     /// <summary>取不可变快照：稳态无锁，重建在锁内复查一次。</summary>
-    internal ResponseInterceptor[] Snapshot() => _store.Snapshot(reversed: false);
+    internal ResponseInterceptor[] Snapshot() => _store.Snapshot();
 }

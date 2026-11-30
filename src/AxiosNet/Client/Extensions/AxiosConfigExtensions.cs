@@ -68,6 +68,7 @@ public static class AxiosConfigExtensions
     /// <param name="name">头名，必须是合法 HTTP token。</param>
     /// <param name="value">头值；<c>null</c> 等价于删除该头。</param>
     /// <returns>同一个 <paramref name="config"/> 实例。</returns>
+    /// <remarks>值写 <c>null</c> 只删本份配置里的同名头；要压住宿主实例上的同名默认头请用 <see cref="WithoutHeader"/>。</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="config"/> 为 <c>null</c>。</exception>
     /// <exception cref="ArgumentException">头名或头值非法（含控制字符 / 非 ASCII）。</exception>
     public static AxiosConfig WithHeader(this AxiosConfig config, string name, string? value)
@@ -349,6 +350,18 @@ public static class AxiosConfigExtensions
         ArgumentNullException.ThrowIfNull(config);
         config.Resilience.Idempotency.Enabled = true;
         config.Resilience.Idempotency.Key = key;
+        return config;
+    }
+
+    /// <summary>关掉幂等键（压住实例默认），返回当前配置以继续链式调用。</summary>
+    /// <param name="config">要装饰的请求配置。</param>
+    /// <returns>同一个 <paramref name="config"/> 实例。</returns>
+    /// <remarks>只写显式关闭标记：实例上若已默认打开，本次请求不再写 <c>Idempotency-Key</c> 头。</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="config"/> 为 <c>null</c>。</exception>
+    public static AxiosConfig WithoutIdempotencyKey(this AxiosConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        config.Resilience.Idempotency.Enabled = false;
         return config;
     }
 }

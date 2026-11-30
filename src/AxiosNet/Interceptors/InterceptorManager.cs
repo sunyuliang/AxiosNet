@@ -18,8 +18,11 @@ internal sealed class InterceptorStore<TInterceptor>
     // 单调递增的拦截器编号（Eject 用），只增不复用。
     private int _nextId;
 
-    // 快照缓存：注册 / 弹出 / 清空时失效。
+    // 快照缓存：注册 / 弹出 / 清空时失效；_snapshotReversed 记住缓存的方向，两个方向互不复用。
     private TInterceptor[]? _snapshot;
+
+    // 当前快照是否为逆序（只在写 _snapshot 前于锁内改写）。
+    private bool _snapshotReversed;
 
     /// <summary>注册一条拦截器，返回它分配的编号。</summary>
     /// <param name="create">按编号构造拦截器记录。</param>
@@ -73,13 +76,19 @@ internal sealed class InterceptorStore<TInterceptor>
         }
     }
 
-    /// <summary>取不可变快照；<paramref name="reversed"/> 为 <c>true</c> 时按逆序（后注册的先执行）。</summary>
+    /// <summary>取不可变快照：注册顺序；稳态零锁，重建在锁内复查一次。</summary>
+    internal TInterceptor[] Snapshot() => GetOrBuild(reversed: false);
+
+    /// <summary>取不可变快照：后注册的先执行；稳态零锁，重建在锁内复查一次。</summary>
+    internal TInterceptor[] SnapshotReversed() => GetOrBuild(reversed: true);
+
+    /// <summary>按方向取快照：缓存命中且方向一致才复用，方向不同就重建。</summary>
     /// <param name="reversed">是否逆序。</param>
-    internal TInterceptor[] Snapshot(bool reversed)
+    private TInterceptor[] GetOrBuild(bool reversed)
     {
         // 稳态零锁：快照是不可变数组。
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is not null)
+        if (snapshot is not null && _snapshotReversed == reversed)
         {
             return snapshot;
         }
@@ -88,7 +97,7 @@ internal sealed class InterceptorStore<TInterceptor>
         {
             // 锁内复查：多条线程同时排队时只重建一次。
             snapshot = Volatile.Read(ref _snapshot);
-            if (snapshot is not null)
+            if (snapshot is not null && _snapshotReversed == reversed)
             {
                 return snapshot;
             }
@@ -99,6 +108,8 @@ internal sealed class InterceptorStore<TInterceptor>
                 Array.Reverse(snapshot);
             }
 
+            // 先记方向再发布数组：读侧看到非 null 快照时方向一定已写成。
+            _snapshotReversed = reversed;
             Volatile.Write(ref _snapshot, snapshot);
             return snapshot;
         }
