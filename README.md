@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3080%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2979%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-93.6%25_(branch_87.92%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3106%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3005%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-93.74%25_(branch_88.20%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -1104,6 +1104,7 @@ HttpConnectionPool.Release("orders");   // 摘除并优雅释放；此后同名�
 | `CookieCapacity` / `CookiePerDomainCapacity` / `CookieMaxCookieSize` | `300` / `20` / `4096` | Cookie 容器容量（总条数 / 单域名条数 / 单条字节数），超出按容器规则淘汰最早的、超长 cookie 直接丢弃；仅 `UseCookies` 打开时生效 |
 | `Proxy` / `Credentials` | `null` | 不设代理时**不使用**系统 / 环境代理；要走系统代理请设 `HttpClient.DefaultProxy`。`Credentials` 同时用于源站认证与「代理自己没配凭据时的 407 挑战」 |
 | `ServerCertificateCustomValidationCallback` / `EnabledSslProtocols` / `ConfigureSslOptions` | `null` | 证书校验、TLS 版本、客户端证书 |
+| `CertificateValidation` | `null` | 服务端证书的吊销检查（`RevocationMode` / `RevocationFlag`）与 AIA 下载开关，见[证书校验](#证书校验) |
 | `HandlerFactory` | `null` | 每个 origin 创建 Handler 时调用，见[自定义 Handler](#自定义-handler) |
 
 - `Dispose()` 是优雅关闭：空闲节点立即释放，有在途请求的节点等租约归还后回收；`Clear()` 立即释放全部节点（会打断在途）。
@@ -1199,6 +1200,43 @@ using var tenantClient = new AxiosClient(
 - **档自己的 `HandlerFactory` 优先于池级**：工厂通过 `ctx.Profile` / `ctx.Transport` 拿到本档，可以按档返回不同传输实现；`ctx.CreateDefaultHandler()` 会自动带上本档的出口设置。
 - **命名共享池会比较档表**：同一 key 上第二次 `GetOrCreate` 传了不同的档名集合或不同的引用成员，抛 `ERR_BAD_OPTION_VALUE`（与其它选项同一口径）。
 - 指标不按档打标签（`pool.*` 保持低基数）：要区分出口用 span 的 `server.address` / 审计事件的端点序号，或 `GetStatistics()`。
+
+#### 证书校验
+
+信任链、主机名（SAN）与有效期由运行时（`SslStream`）自动校验，不需要配置：失败归一为 `ERR_NETWORK`，原始 `AuthenticationException` 在 `Cause` 里。要补齐浏览器那一步「吊销检查」时加一份 `CertificateValidation`：
+
+```csharp
+using System.Security.Cryptography.X509Certificates;
+using AxiosNet.Pooling;
+
+using var pool = new HttpConnectionPool(new ConnectionPoolOptions
+{
+    CertificateValidation = new CertificateValidationOptions
+    {
+        RevocationMode = X509RevocationMode.Online,        // 联网查 CRL / OCSP
+        RevocationFlag = X509RevocationFlag.ExcludeRoot,   // 根证书通常不发 CRL
+        AllowAiaDownloads = true                           // 链不完整时按 AIA 补中间证书（默认）
+    }
+});
+```
+
+| 配置 | 默认 | 说明 |
+| --- | --- | --- |
+| `RevocationMode` | `NoCheck` | `Online` 联网查 CRL / OCSP；`Offline` 只读本地缓存；`NoCheck` 不查 |
+| `RevocationFlag` | `ExcludeRoot` | 查链上哪些证书：`ExcludeRoot` / `EndCertificateOnly` / `EntireChain` |
+| `AllowAiaDownloads` | `true` | 链不完整时按证书里的 AIA 地址下载中间证书；关掉它只有 net8.0 支持 |
+
+- **默认不查吊销**（与运行时一致）：只做信任链 / 主机名 / 有效期。要「像浏览器一样」就设 `RevocationMode = Online`。
+- **.NET 是 fail-closed，浏览器是 soft-fail**：`Online` 取不到 CRL / OCSP 直接判失败。内网、离线、CRLDP 被墙的站点会连不上，上线前先确认目标站点确实发布了 CRL。
+- **CRL 下载不走 `Proxy`，也不受 `ConnectTimeout` 约束**：`X509Chain` 用平台 HTTP 栈拉 CRL，需要代理才能出网的环境会卡到平台默认超时。只想用本地缓存就设 `Offline`。
+- **代价只付在建连时**：连接池复用连接，不会每个请求都查一次。net8.0 一次建链；net6.0 由运行时先建一次、回调再建一次。
+- **命名传输档可以各配一份**：某个合作方站点严格、其它站点保持默认，写法与[传输档](#传输档)一致（档不继承默认档的策略，不设即不查）。
+- **自己写 `ServerCertificateCustomValidationCallback` 就完全接管**：吊销策略不再叠加。
+- **`AllowAiaDownloads = false` 只有 net8.0 能落地**：net8.0 走 `CertificateChainPolicy` 的 `DisableCertificateDownloads`；net6.0 / netstandard2.0 的吊销检查在验证回调里补建链，而运行时那轮建链已经按 AIA 取过中间证书，配了也拦不住 —— 这两个目标在建池时以 `ERR_BAD_OPTION_VALUE` 拒绝，不静默放过（`HandlerFactory` 接管默认档也不豁免）。
+- **netstandard2.0 兼容资产**：`HttpClientHandler` 没有 `SslClientAuthenticationOptions`，吊销检查改在回调里手工建链（`RevocationMode` / `RevocationFlag` 照样生效）。
+- **设了 `CertificateValidation` 就别在 `ConfigureSslOptions` 里改 `CertificateRevocationCheckMode`**：net8.0 上链策略一旦非空就会取代该属性，要改吊销只能重赋 `CertificateChainPolicy`。
+- 取值非法（`RevocationMode` / `RevocationFlag` 超出枚举）在建池时就以 `ERR_BAD_OPTION_VALUE` 拦下，不静默退化成 `NoCheck`。
+- **只改吊销不会放开证书用途校验**：net8.0 上赋值 `SslOptions.CertificateChainPolicy` 会整体替换运行时的链策略，所以库固定补上 `serverAuth` 用途（`1.3.6.1.5.5.7.3.1`）；否则只有 codeSigning 用途的证书也能通过。
 
 #### HTTP 版本
 
@@ -2485,6 +2523,7 @@ var again = await client.GetAsync<User>("users/1");   // 命中：没有发出�
 | 连接级选项 | 连接生命周期 / 并发上限 / h2 ping / `ConnectTimeout` / `ConnectCallback` / `SslOptions` | 只映射两边都有的项（`MaxConnectionsPerServer`、`EnabledSslProtocols`、压缩、重定向、Cookie、代理、凭据、证书校验回调）；`PooledConnectionLifetime` / `PooledConnectionIdleTimeout` / `ConnectTimeout` / `EnableMultipleHttp2Connections` / `KeepAlivePing*` 设为非默认值时在建池阶段以 `ERR_BAD_OPTION_VALUE` 拒绝（不静默忽略；用 `ConnectionPoolOptions.HandlerFactory` 接管默认档 Handler 时改由工厂决定）；**这些选项的默认值同样不生效**（默认 10 分钟连接轮换 / 2 分钟空闲回收 / 15 秒建连超时在该资产上都没有落点，连接生命周期与建连超时由 `HttpClientHandler` / 运行时决定）；`ConnectCallback` / `ConfigureSslOptions` / `KeepAlivePingPolicy` 不在兼容资产 API 上；`CreateDefaultHandler()` 返回 `HttpMessageHandler` |
 | `HttpVersionPolicy` / HTTP/3 | 可用（h3 还需运行时支持） | 枚举形状保留但不写入请求（该枚举在 `AxiosNet` 命名空间，而非 `System.Net.Http`）；显式要求 HTTP/2 / HTTP/3 时无论策略都前置拒绝 |
 | 请求体压缩 | gzip / deflate / Brotli | 仅 gzip；deflate / Brotli 在选项校验阶段以 `ERR_BAD_OPTION_VALUE` 拒绝 |
+| 证书吊销检查 | `CertificateValidation` 直接落到 `SslClientAuthenticationOptions`（net8 用 `CertificateChainPolicy`，net6 在验证回调里重建链） | 在验证回调里手工建链；`AllowAiaDownloads = false` 无法生效，建池时以 `ERR_BAD_OPTION_VALUE` 拒绝（net6.0 同样拒绝） |
 | 自动解压 | gzip / deflate / br | gzip / deflate（Framework 的枚举没有 Brotli） |
 | `IContentSerializer` / 缓存 / 凭据接口 | 带默认接口实现 | 默认实现改成纯声明，自定义实现须显式实现全部成员（多目标消费方要为 `netstandard2.0` 单独写 `#if`：`IContentSerializer` 多 3 个成员、`IAxiosCredentialProvider` / `IApiCredentialProvider` 的 `Invalidate`、`IAxiosCacheStore.SetAsync(5 参)`） |
 | 公开 `init` 属性 | `init`（编译期只能写一次） | 配置型属性退化为 `set`：`AxiosCacheOptions.Store`、`AccessTokenOptions.RefreshAsync`、`FormData.SourceName`。跨程序集的 `init` 在 .NET Framework 消费方**无法写入**（编译器只在 corlib 里解析 `IsExternalInit`，库内定义无论可见性都救不了），所以这几个必须是 `set`。公开 `record`（`ConnectionPoolStatistics` / `EndpointStatistics` / `ApiCredential` / `FormPartOverride`）保留 `init`：用主构造函数构造，`with` 表达式在 .NET Framework 消费方不可用 |
@@ -2769,7 +2808,7 @@ builder.Services.AddApiClient("b", "https://b.example.com", configure: c => c.Cr
 
 ### 示例项目
 
-[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) 是离线可运行的控制台示例，自带 `TcpListener` 演示服务器，共 **59 项**：
+[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) 是离线可运行的控制台示例，自带 `TcpListener` 演示服务器，共 **60 项**：
 
 ```bash
 dotnet run --project samples/AxiosNet.Simple
@@ -2778,11 +2817,11 @@ dotnet run --project samples/AxiosNet.Simple -- RetryExample        # 按类名�
 dotnet run --project samples/AxiosNet.Simple -- 12 33               # 按菜单编号顺序运行多个
 ```
 
-不带参数启动后是交互菜单（反射列出全部示例，输入编号运行，`a` 跑全部，`q` 退出）；带参数则直接点名运行、结束即退出（任一失败退出码非 0），参数可以是菜单编号或类名（大小写不敏感）——想验证某一项能力时不必在 59 项菜单里找。
+不带参数启动后是交互菜单（反射列出全部示例，输入编号运行，`a` 跑全部，`q` 退出）；带参数则直接点名运行、结束即退出（任一失败退出码非 0），参数可以是菜单编号或类名（大小写不敏感）——想验证某一项能力时不必在 60 项菜单里找。
 
 | 套件 | 项数 | 覆盖 |
 | --- | ---: | --- |
-| 核心 | 42 | 静态门面与 `Axios.Reset`、实例创建、JSON / 表单 / multipart、params、Basic Auth、dynamic 请求与响应、text / arraybuffer、拦截器、错误与取消、连接池、预热（`Warmup` / `Prewarm`）、上传下载、getUri 与大小限制、进度限速、自定义 Handler、序列化替换（Newtonsoft / XML / 二进制）、DNS 切换、Bearer 令牌、请求签名、弹性重试、全局重试预算、幂等键、HTTP/2·3、可观测性、可替换观测、熔断、短路响应、响应缓存、命名共享池、尝试管线、并发对冲与备用端点、排队上限与背压、传输档、缓存身份键、响应对象上的正文、请求构造链 |
+| 核心 | 43 | 静态门面与 `Axios.Reset`、实例创建、JSON / 表单 / multipart、params、Basic Auth、dynamic 请求与响应、text / arraybuffer、拦截器、错误与取消、连接池、预热（`Warmup` / `Prewarm`）、上传下载、getUri 与大小限制、进度限速、自定义 Handler、序列化替换（Newtonsoft / XML / 二进制）、DNS 切换、Bearer 令牌、请求签名、弹性重试、全局重试预算、幂等键、HTTP/2·3、可观测性、可替换观测、熔断、短路响应、响应缓存、命名共享池、尝试管线、并发对冲与备用端点、排队上限与背压、传输档、缓存身份键、响应对象上的正文、请求构造链、服务端证书校验 |
 | 声明式 | 17 | GET 详情 / 列表、POST 创建、统一凭据扩展点与 `[AllowAnonymous]` / 本客户端自举取令牌、错误处理、全局日志、签名验签、流式响应（SSE / JSON 数组）、multipart 上传、单帧上限、接口级声明、接口级授权与校验、接口级 multipart、接口级流式、方法级编码（表单正文 / 查询集合格式）、值格式化（`[Format]` / `Serialization.ValueText` 优先级）、OpenAPI 导入（`axiosnet-gen` 默认生成请求模型，含 tag 分组 / 授权 / 表单 / multipart / 流式） |
 
 另有两个示例：
@@ -2806,14 +2845,14 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 2871 / 2858 | `net8.0` / `net6.0` | 5729 |
+| `AxiosNet.Tests`（核心 + 声明式） | 2890 / 2876 | `net8.0` / `net6.0` | 5766 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
-| `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 58 / 52 | `net8.0` / `net472` | 110 |
-| **合计** | **3080 / 2979** | | **6059** |
+| `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 65 / 60 | `net8.0` / `net472` | 125 |
+| **合计** | **3106 / 3005** | | **6111** |
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **93.6%**、分支覆盖率 **87.92%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **93.74%**、分支覆盖率 **88.20%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \
@@ -2927,7 +2966,7 @@ dotnet run -c Release --project test/AxiosNet.Benchmarks -- --filter '*' --isola
 │  ├─ AxiosNet.DependencyInjection/   # DI 扩展（独立包，同为三目标；Compatibility/ 放本包的 polyfill）
 │  ├─ AxiosNet.Cli/                   # 设计期工具 axiosnet-gen：OpenAPI / Swagger → 声明式 C#（见「从 OpenAPI 导入」）
 │  └─ Shared/                         # 三个项目共用的源文件（路径占位符文法 PathGrammar）
-├─ samples/                           # Simple（59 项）/ DI / Aot
+├─ samples/                           # Simple（60 项）/ DI / Aot
 ├─ eng/                               # CI 脚本（AOT 包消费 smoke，见「Native AOT 验证」）
 └─ test/
    ├─ AxiosNet.Tests/                  # 核心 + 声明式（目录 = 功能分类，见「构建与测试」）

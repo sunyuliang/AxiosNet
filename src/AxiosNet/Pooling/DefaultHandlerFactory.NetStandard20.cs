@@ -1,5 +1,7 @@
 #if NETSTANDARD2_0
+using System.Net.Security;
 using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 
 namespace AxiosNet.Pooling;
 
@@ -36,12 +38,19 @@ internal static partial class DefaultHandlerFactory
             SslProtocols = transport.EnabledSslProtocols ?? SslProtocols.None
         };
 
-        if (transport.ServerCertificateCustomValidationCallback is { } certificateCallback)
+        // 调用方自带回调时完全接管校验（吊销检查不再叠加）；否则按 CertificateValidation 装一层吊销检查。
+        var certificateCallback = transport.ServerCertificateCustomValidationCallback;
+        if (certificateCallback is null && transport.CertificateValidation is { IsDefault: false } validation)
+        {
+            certificateCallback = ComposeRevocationCheck(validation);
+        }
+
+        if (certificateCallback is { } callback)
         {
             // HttpClientHandler 的回调签名是 Func<HttpRequestMessage, X509Certificate2?, X509Chain?, SslPolicyErrors, bool>，
             // 与配置里保存的 RemoteCertificateValidationCallback 不同，这里做一层转发。
             handler.ServerCertificateCustomValidationCallback =
-                (request, certificate, chain, errors) => certificateCallback(request, certificate, chain, errors);
+                (request, certificate, chain, errors) => callback(request, certificate, chain, errors);
         }
 
         if (transport.UseCookies)

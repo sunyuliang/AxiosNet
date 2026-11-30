@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3080%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-2979%20passed-success)](#build-and-test)
-[![coverage](https://img.shields.io/badge/coverage-93.6%25_(branch_87.92%25)-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3106%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3005%20passed-success)](#build-and-test)
+[![coverage](https://img.shields.io/badge/coverage-93.74%25_(branch_88.20%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [简体中文](README.md) | **English**
@@ -1101,6 +1101,7 @@ Two named factories spell out the transport source, equivalent to the two forms 
 | `CookieCapacity` / `CookiePerDomainCapacity` / `CookieMaxCookieSize` | `300` / `20` / `4096` | Cookie container limits (total / per domain / per cookie size); overflow evicts the oldest and oversized cookies are dropped — only active when `UseCookies` is on |
 | `Proxy` / `Credentials` | `null` | With no proxy set, system / env proxies are **not** used; set `HttpClient.DefaultProxy` if you want them. `Credentials` is used for origin authentication **and** for a proxy 407 challenge when the proxy itself carries no credentials |
 | `ServerCertificateCustomValidationCallback` / `EnabledSslProtocols` / `ConfigureSslOptions` | `null` | Certificate validation, TLS versions, client certificates |
+| `CertificateValidation` | `null` | Server certificate revocation checking (`RevocationMode` / `RevocationFlag`) and the AIA download switch, see [Certificate validation](#certificate-validation) |
 | `HandlerFactory` | `null` | Called when creating a per-origin handler, see [Custom handlers](#custom-handlers) |
 
 - `Dispose()` is a graceful shutdown: idle nodes go immediately, nodes with in-flight requests are reclaimed once leases return. `Clear()` drops every node now (interrupting in-flight requests).
@@ -1196,6 +1197,43 @@ using var tenantClient = new AxiosClient(
 - **A profile's own `HandlerFactory` wins over the pool-level one**: the factory sees `ctx.Profile` / `ctx.Transport` and can return a different transport per profile; `ctx.CreateDefaultHandler()` automatically carries that profile's egress settings.
 - **Named shared pools compare the profile table**: a second `GetOrCreate` on the same key with a different name set or different reference members throws `ERR_BAD_OPTION_VALUE` (same rule as the other options).
 - Metrics are not tagged by profile (`pool.*` stays low-cardinality): use the span's `server.address` / the endpoint index in attempt events, or `GetStatistics()`.
+
+#### Certificate validation
+
+The trust chain, host name (SAN) and validity period are validated by the runtime (`SslStream`) with no configuration: failures surface as `ERR_NETWORK` with the original `AuthenticationException` in `Cause`. To add the step browsers also do — revocation checking — set a `CertificateValidation`:
+
+```csharp
+using System.Security.Cryptography.X509Certificates;
+using AxiosNet.Pooling;
+
+using var pool = new HttpConnectionPool(new ConnectionPoolOptions
+{
+    CertificateValidation = new CertificateValidationOptions
+    {
+        RevocationMode = X509RevocationMode.Online,        // check CRL / OCSP over the network
+        RevocationFlag = X509RevocationFlag.ExcludeRoot,   // roots usually publish no CRL
+        AllowAiaDownloads = true                           // fetch intermediates via AIA (default)
+    }
+});
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `RevocationMode` | `NoCheck` | `Online` fetches CRL / OCSP; `Offline` uses the local cache only; `NoCheck` skips it |
+| `RevocationFlag` | `ExcludeRoot` | Which certificates to check: `ExcludeRoot` / `EndCertificateOnly` / `EntireChain` |
+| `AllowAiaDownloads` | `true` | Fetch intermediate certificates from the AIA URL when the chain is incomplete; only net8.0 can turn it off |
+
+- **Revocation is off by default** (matching the runtime): only chain, host name and expiry are checked. Set `RevocationMode = Online` to behave like a browser.
+- **.NET is fail-closed, browsers are soft-fail**: with `Online`, an unreachable CRL / OCSP endpoint fails the handshake. Intranet, offline, or CRLDP-blocked sites will not connect — confirm the target actually publishes a CRL before enabling it.
+- **CRL downloads bypass `Proxy` and are not bounded by `ConnectTimeout`**: `X509Chain` uses the platform HTTP stack. Environments that need a proxy to reach the internet will stall until the platform default timeout; use `Offline` to stay on the local cache.
+- **The cost is paid once per connection**: pooled connections are reused, so it is not checked per request. One chain build on net8.0; on net6.0 the runtime builds one and the callback builds a second.
+- **Transport profiles can each carry their own policy**: strict for one partner site, default elsewhere — same shape as [transport profiles](#transport-profiles) (a profile does not inherit the default one; leaving it unset means no revocation check).
+- **Supplying `ServerCertificateCustomValidationCallback` takes full control**: the revocation policy is not layered on top.
+- **`AllowAiaDownloads = false` only lands on net8.0**: net8.0 uses `DisableCertificateDownloads` on the `CertificateChainPolicy`; on net6.0 / netstandard2.0 revocation is applied by rebuilding the chain inside a validation callback, but the runtime has already resolved the chain (and fetched intermediates through AIA) by then, so the switch cannot take effect — both targets reject it with `ERR_BAD_OPTION_VALUE` at pool creation instead of ignoring it (a `HandlerFactory` taking over the default profile does not opt out).
+- **netstandard2.0 compatibility asset**: `HttpClientHandler` has no `SslClientAuthenticationOptions`, so revocation is applied by rebuilding the chain inside a validation callback (`RevocationMode` / `RevocationFlag` still apply).
+- **Once `CertificateValidation` is set, do not change `CertificateRevocationCheckMode` in `ConfigureSslOptions`**: on net8.0 a non-null chain policy supersedes that property; assign `CertificateChainPolicy` instead.
+- Out-of-range `RevocationMode` / `RevocationFlag` values are rejected with `ERR_BAD_OPTION_VALUE` at pool creation instead of silently degrading to `NoCheck`.
+- **Tuning revocation does not relax key-usage validation**: on net8.0, assigning `SslOptions.CertificateChainPolicy` replaces the runtime chain policy wholesale, so the library always adds the `serverAuth` usage (`1.3.6.1.5.5.7.3.1`); without it a codeSigning-only certificate would pass.
 
 #### HTTP versions
 
@@ -2479,6 +2517,7 @@ It is the same source compiled with the `NETSTANDARD2_0` branches. Public entry 
 | Connection-level options | connection lifetime / concurrency cap / h2 ping / `ConnectTimeout` / `ConnectCallback` / `SslOptions` | only the mapped subset above; `PooledConnectionLifetime` / `PooledConnectionIdleTimeout` / `ConnectTimeout` / `EnableMultipleHttp2Connections` / `KeepAlivePing*` set to a non-default value are rejected at pool construction with `ERR_BAD_OPTION_VALUE` (never silently ignored; setting `ConnectionPoolOptions.HandlerFactory` to take over the default profile hands these to your factory); **the default values do not apply either** (the default 10-minute connection rotation / 2-minute idle reclaim / 15-second connect timeout have no landing spot on this asset — connection lifetime and connect timeout are decided by `HttpClientHandler` / the runtime); `ConnectCallback` / `ConfigureSslOptions` / `KeepAlivePingPolicy` are not in the compat asset API; `CreateDefaultHandler()` returns `HttpMessageHandler` |
 | `HttpVersionPolicy` / HTTP/3 | available (h3 also needs runtime support) | enum shape kept but not written to the request; explicitly asking for HTTP/2 or HTTP/3 is rejected up front regardless of the policy |
 | Request body compression | gzip / deflate / Brotli | gzip only; deflate / Brotli are rejected during option validation with `ERR_BAD_OPTION_VALUE` |
+| Certificate revocation | `CertificateValidation` lands on `SslClientAuthenticationOptions` (`CertificateChainPolicy` on net8, a rebuilt chain in the validation callback on net6) | the chain is rebuilt inside the validation callback; `AllowAiaDownloads = false` cannot be honoured and is rejected with `ERR_BAD_OPTION_VALUE` at pool creation (net6.0 rejects it too) |
 | Automatic decompression | gzip / deflate / br | gzip / deflate (the Framework enum has no Brotli) |
 | `IContentSerializer` / cache / credential interfaces | default interface implementations | those defaults become plain declarations, so custom implementations must implement every member (a multi-targeted consumer needs a separate `#if` for `netstandard2.0`: `IContentSerializer` gains 3 members, `IAxiosCredentialProvider` / `IApiCredentialProvider` gain `Invalidate`, `IAxiosCacheStore` gains the 5-argument `SetAsync`) |
 | Public `init` properties | `init` (write-once at compile time) | config properties degrade to `set`: `AxiosCacheOptions.Store`, `AccessTokenOptions.RefreshAsync`, `FormData.SourceName`. A cross-assembly `init` **cannot be written by .NET Framework consumers** (the compiler only resolves `IsExternalInit` in corlib; a library-local definition does not help regardless of visibility), so these must be `set`. Public records (`ConnectionPoolStatistics` / `EndpointStatistics` / `ApiCredential` / `FormPartOverride`) keep `init`: construct them through the primary constructor; `with` expressions are unavailable to .NET Framework consumers |
@@ -2768,7 +2807,7 @@ builder.Services.AddApiClient("b", "https://b.example.com", configure: c => c.Cr
 
 ### Samples
 
-[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) is an offline console sample with a built-in `TcpListener` demo server — **59 items**:
+[`samples/AxiosNet.Simple`](samples/AxiosNet.Simple) is an offline console sample with a built-in `TcpListener` demo server — **60 items**:
 
 ```bash
 dotnet run --project samples/AxiosNet.Simple
@@ -2781,7 +2820,7 @@ With no arguments it opens an interactive menu (reflection lists every sample; t
 
 | Suite | Items | Coverage |
 | --- | ---: | --- |
-| Core | 42 | Static facade and `Axios.Reset`, instance creation, JSON / form / multipart, params, Basic auth, dynamic requests and responses, text / arraybuffer, interceptors, errors and cancellation, connection pool, warm-up (`Warmup` / `Prewarm`), upload and download, getUri and size limits, progress and rate limiting, custom handler, serializer replacement (Newtonsoft / XML / binary), DNS refresh, bearer token, request signing, resilient retries, global retry budget, idempotency keys, HTTP/2·3, observability, replaceable telemetry, circuit breaker, short circuit, response cache, named shared pool, attempt pipeline, concurrent hedging and backup endpoints, queue cap and backpressure, transport profiles, cache identity keys, raw body on the response object, config builder chain |
+| Core | 43 | Static facade and `Axios.Reset`, instance creation, JSON / form / multipart, params, Basic auth, dynamic requests and responses, text / arraybuffer, interceptors, errors and cancellation, connection pool, warm-up (`Warmup` / `Prewarm`), upload and download, getUri and size limits, progress and rate limiting, custom handler, serializer replacement (Newtonsoft / XML / binary), DNS refresh, bearer token, request signing, resilient retries, global retry budget, idempotency keys, HTTP/2·3, observability, replaceable telemetry, circuit breaker, short circuit, response cache, named shared pool, attempt pipeline, concurrent hedging and backup endpoints, queue cap and backpressure, transport profiles, cache identity keys, raw body on the response object, config builder chain, server certificate validation |
 | Declarative | 17 | GET detail / list, POST create, the unified credential provider with `[AllowAnonymous]` / same-client token bootstrap, error handling, global logging, signing, streaming (SSE / JSON array), multipart upload, frame cap, interface declarations, interface authorization and validation, interface multipart, interface streaming, method-level encoding (form body / query collection format), value formatting (`[Format]` / `Serialization.ValueText` priority), OpenAPI import (`axiosnet-gen` emits request models by default: tag grouping / authorization / form / multipart / streaming) |
 
 Two more samples:
@@ -2805,15 +2844,15 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 2871 / 2858 | `net8.0` / `net6.0` | 5729 |
+| `AxiosNet.Tests` (core + declarative) | 2890 / 2876 | `net8.0` / `net6.0` | 5766 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
-| `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 58 / 52 | `net8.0` / `net472` | 110 |
-| **Total** | **3080 / 2979** | | **6059** |
+| `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 65 / 60 | `net8.0` / `net472` | 125 |
+| **Total** | **3106 / 3005** | | **6111** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
-Line coverage **93.6%**, branch coverage **87.92%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
+Line coverage **93.74%**, branch coverage **88.20%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \
@@ -2927,7 +2966,7 @@ For a cross-implementation comparison see [`test/AxiosNet.Comparison`](test/Axio
 │  ├─ AxiosNet.DependencyInjection/   # DI extensions (separate package, tri-target too; Compatibility/ holds its polyfills)
 │  ├─ AxiosNet.Cli/                   # design-time tool axiosnet-gen: OpenAPI / Swagger → declarative C# (see "OpenAPI import")
 │  └─ Shared/                         # source files shared by three projects (path placeholder grammar)
-├─ samples/                           # Simple (59 items) / DI / Aot
+├─ samples/                           # Simple (60 items) / DI / Aot
 ├─ eng/                               # CI scripts (AOT package-consumer smoke, see "Native AOT verification")
 └─ test/
    ├─ AxiosNet.Tests/                  # core + declarative (folders = feature groups, see "Build and test")

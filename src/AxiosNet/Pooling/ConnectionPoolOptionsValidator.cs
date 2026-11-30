@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using AxiosNet.Internal.Support;
 
 namespace AxiosNet.Pooling;
@@ -48,6 +49,28 @@ internal static class ConnectionPoolOptionsValidator
             }
         }
 #endif
+
+#if !NET8_0_OR_GREATER
+        // 关闭 AIA 下载只有 net8.0 的 CertificateChainPolicy 能落地：其余目标靠回调补建链，
+        // 而运行时已完成的第一轮建链会先按 AIA 取中间证书，配了也拦不住。默认档与命名档一视同仁。
+        EnsureAiaDownloadsSupported(options.CertificateValidation, "CertificateValidation", config);
+        foreach (var pair in options.Transports)
+        {
+            EnsureAiaDownloadsSupported(
+                pair.Value.CertificateValidation,
+                $"Transports['{pair.Key}'].CertificateValidation",
+                config);
+        }
+#endif
+
+        ValidateCertificateValidation(options.CertificateValidation, "CertificateValidation", config);
+        foreach (var pair in options.Transports)
+        {
+            ValidateCertificateValidation(
+                pair.Value.CertificateValidation,
+                $"Transports['{pair.Key}'].CertificateValidation",
+                config);
+        }
 
         if (IsNegativeLimit(options.PooledConnectionLifetime))
         {
@@ -182,6 +205,42 @@ internal static class ConnectionPoolOptionsValidator
     private static bool IsNegativeLimit(TimeSpan value)
         => value < TimeSpan.Zero && value != Timeout.InfiniteTimeSpan;
 
+    /// <summary>吊销 / 链策略的取值校验（两个目标共用，<c>null</c> 直接放行）。</summary>
+    /// <param name="validation">待校验策略。</param>
+    /// <param name="path">配置路径（用于消息定位，例如 <c>Transports['a'].CertificateValidation</c>）。</param>
+    /// <param name="config">当前配置（可为 <c>null</c>，用于异常上下文）。</param>
+    private static void ValidateCertificateValidation(
+        CertificateValidationOptions? validation,
+        string path,
+        AxiosConfig? config)
+    {
+        if (validation is null)
+        {
+            return;
+        }
+
+        // 枚举只认这三个值：其余值底层会当成 NoCheck 静默放过，等于「以为开了吊销检查」。
+        if (validation.RevocationMode is not (X509RevocationMode.NoCheck or X509RevocationMode.Offline or X509RevocationMode.Online))
+        {
+            throw AxiosException.InvalidOption(
+                $"{path}.RevocationMode 取值非法（当前 {(int)validation.RevocationMode}）："
+                + "只支持 NoCheck / Offline / Online。",
+                config);
+        }
+
+        // 枚举只有 0-2 三个值（0 EndCertificateOnly / 1 EntireChain / 2 ExcludeRoot）；
+        // 其余值 X509Chain 会当默认值处理，等于静默改写调用方的意图。
+        if (validation.RevocationFlag is not (X509RevocationFlag.EndCertificateOnly
+            or X509RevocationFlag.EntireChain
+            or X509RevocationFlag.ExcludeRoot))
+        {
+            throw AxiosException.InvalidOption(
+                $"{path}.RevocationFlag 取值非法（当前 {(int)validation.RevocationFlag}）："
+                + "只支持 EndCertificateOnly / EntireChain / ExcludeRoot。",
+                config);
+        }
+    }
+
 #if NETSTANDARD2_0
     /// <summary>兼容资产上「没有对应配置入口」的池选项统一报错。</summary>
     /// <param name="optionName">被拒绝的选项名（用于消息定位）。</param>
@@ -194,5 +253,26 @@ internal static class ConnectionPoolOptionsValidator
             + "或用 ConnectionPoolOptions.HandlerFactory 接管默认档 Handler（命名传输档的工厂只作用于该档）；"
             + "空闲节点驱逐可改用 IdleHandlerLifetime（该选项在兼容资产上有效）。",
             config);
+#endif
+
+#if !NET8_0_OR_GREATER
+    /// <summary>拒绝「关闭 AIA 下载」：net8.0 之外的吊销检查在回调里补建链，AIA 下载发生在运行时那一轮。</summary>
+    /// <param name="validation">待校验策略。</param>
+    /// <param name="path">配置路径（用于消息定位）。</param>
+    /// <param name="config">当前配置（可为 <c>null</c>）。</param>
+    private static void EnsureAiaDownloadsSupported(
+        CertificateValidationOptions? validation,
+        string path,
+        AxiosConfig? config)
+    {
+        if (validation is { AllowAiaDownloads: false })
+        {
+            throw AxiosException.InvalidOption(
+                $"{path}.AllowAiaDownloads = false 在当前目标上无法生效：只有 net8.0 的 "
+                + "SslClientAuthenticationOptions.CertificateChainPolicy 能关闭 AIA 下载；net6.0 / netstandard2.0 "
+                + "的吊销检查在验证回调里补建链，运行时已完成的第一轮建链会先按 AIA 取中间证书。",
+                config);
+        }
+    }
 #endif
 }

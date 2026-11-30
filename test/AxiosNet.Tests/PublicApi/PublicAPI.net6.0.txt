@@ -41,6 +41,7 @@
   C:AxiosNet.Pipeline.AxiosAttemptMiddleware(System.Object, System.IntPtr)
   C:AxiosNet.Pipeline.AxiosAttemptResult(AxiosNet.AxiosResponse)
   C:AxiosNet.Pipeline.AxiosAttemptResult(AxiosNet.AxiosResponse, System.IDisposable)
+  C:AxiosNet.Pooling.CertificateValidationOptions()
   C:AxiosNet.Pooling.ConnectionPoolOptions()
   C:AxiosNet.Pooling.ConnectionPoolStatistics(System.Int32, System.Int64, System.Collections.Generic.IReadOnlyList`1<AxiosNet.Pooling.EndpointStatistics>)
   C:AxiosNet.Pooling.ConnectionTransportOptions()
@@ -961,8 +962,12 @@
   P:AxiosNet.Pipeline.AxiosAttemptPipeline.Middleware:get
   P:AxiosNet.Pipeline.AxiosAttemptResult.Response:get
   P:AxiosNet.Pipeline.AxiosAttemptResult.StreamOwner:get
+  P:AxiosNet.Pooling.CertificateValidationOptions.AllowAiaDownloads:get;set
+  P:AxiosNet.Pooling.CertificateValidationOptions.RevocationFlag:get;set
+  P:AxiosNet.Pooling.CertificateValidationOptions.RevocationMode:get;set
   P:AxiosNet.Pooling.ConnectionPoolOptions.AllowAutoRedirect:get;set
   P:AxiosNet.Pooling.ConnectionPoolOptions.AutomaticDecompression:get;set
+  P:AxiosNet.Pooling.ConnectionPoolOptions.CertificateValidation:get;set
   P:AxiosNet.Pooling.ConnectionPoolOptions.ConfigureSslOptions:get;set
   P:AxiosNet.Pooling.ConnectionPoolOptions.ConnectCallback:get;set
   P:AxiosNet.Pooling.ConnectionPoolOptions.ConnectTimeout:get;set
@@ -992,6 +997,7 @@
   P:AxiosNet.Pooling.ConnectionPoolStatistics.EndpointCount:get;set
   P:AxiosNet.Pooling.ConnectionPoolStatistics.Endpoints:get;set
   P:AxiosNet.Pooling.ConnectionPoolStatistics.TotalLeases:get;set
+  P:AxiosNet.Pooling.ConnectionTransportOptions.CertificateValidation:get;set
   P:AxiosNet.Pooling.ConnectionTransportOptions.ConfigureSslOptions:get;set
   P:AxiosNet.Pooling.ConnectionTransportOptions.ConnectCallback:get;set
   P:AxiosNet.Pooling.ConnectionTransportOptions.Credentials:get;set
@@ -1197,6 +1203,7 @@ T:AxiosNet.Pipeline.AxiosAttemptHandler [sealed class] : System.MulticastDelegat
 T:AxiosNet.Pipeline.AxiosAttemptMiddleware [sealed class] : System.MulticastDelegate implements System.ICloneable,System.Runtime.Serialization.ISerializable
 T:AxiosNet.Pipeline.AxiosAttemptPipeline [sealed class]
 T:AxiosNet.Pipeline.AxiosAttemptResult [struct]
+T:AxiosNet.Pooling.CertificateValidationOptions [sealed class]
 T:AxiosNet.Pooling.ConnectionPoolOptions [sealed class]
 T:AxiosNet.Pooling.ConnectionPoolStatistics [sealed class] implements System.IEquatable`1<AxiosNet.Pooling.ConnectionPoolStatistics>
 T:AxiosNet.Pooling.ConnectionTransportOptions [sealed class]

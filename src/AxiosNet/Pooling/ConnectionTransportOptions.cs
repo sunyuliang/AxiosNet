@@ -29,11 +29,14 @@ public sealed class ConnectionTransportOptions
     /// <summary>代理 / 服务端凭据（与 <see cref="ConnectionPoolOptions.Credentials"/> 同义）。</summary>
     public ICredentials? Credentials { get; set; }
 
-    /// <summary>该档专用的服务端证书校验回调（覆盖默认档的同名项）。</summary>
+    /// <summary>该档专用的服务端证书校验回调；为 <c>null</c> 时该档不做自定义校验（档不继承默认档的回调）。</summary>
     public RemoteCertificateValidationCallback? ServerCertificateCustomValidationCallback { get; set; }
 
     /// <summary>该档允许的 TLS 协议版本。</summary>
     public SslProtocols? EnabledSslProtocols { get; set; }
+
+    /// <summary>该档服务端证书的吊销检查与链构建策略；为 <c>null</c> 时该档不查吊销（档不继承默认档的策略）。</summary>
+    public CertificateValidationOptions? CertificateValidation { get; set; }
 
 #if !NETSTANDARD2_0
     /// <summary>TLS 选项扩展入口：在库构造的 <see cref="SslClientAuthenticationOptions"/> 上做最后调整，客户端证书（mTLS）也在这里挂。</summary>
@@ -50,8 +53,13 @@ public sealed class ConnectionTransportOptions
     /// <summary>该档是否使用 Cookie 容器（默认 <c>false</c>）；每个档、每个 origin 各一份独立容器。</summary>
     public bool UseCookies { get; set; }
 
-    /// <summary>浅拷贝（合并层用）。</summary>
-    internal ConnectionTransportOptions Clone() => (ConnectionTransportOptions)MemberwiseClone();
+    /// <summary>浅拷贝（合并层用）；<see cref="CertificateValidation"/> 另拷一份，避免调用方事后改写影响池内副本。</summary>
+    internal ConnectionTransportOptions Clone()
+    {
+        var copy = (ConnectionTransportOptions)MemberwiseClone();
+        copy.CertificateValidation = CertificateValidation?.Clone();
+        return copy;
+    }
 
     /// <summary>
     /// 两条档设置是否等价：标量逐项比，引用成员（代理 / 凭据 / 委托）按同一实例判定。
@@ -63,6 +71,7 @@ public sealed class ConnectionTransportOptions
     {
         var same = UseCookies == other.UseCookies
                    && EnabledSslProtocols == other.EnabledSslProtocols
+                   && CertificateValidationEquals(CertificateValidation, other.CertificateValidation)
                    && ReferenceEquals(Proxy, other.Proxy)
                    && ReferenceEquals(Credentials, other.Credentials)
                    && ReferenceEquals(ServerCertificateCustomValidationCallback, other.ServerCertificateCustomValidationCallback)
@@ -74,4 +83,11 @@ public sealed class ConnectionTransportOptions
 #endif
         return same;
     }
+
+    /// <summary>证书校验策略是否等价：都为 <c>null</c> 视为相同，否则逐项比。</summary>
+    /// <param name="left">一侧策略。</param>
+    /// <param name="right">另一侧策略。</param>
+    /// <returns>等价返回 <c>true</c>。</returns>
+    private static bool CertificateValidationEquals(CertificateValidationOptions? left, CertificateValidationOptions? right)
+        => left is null ? right is null : right is not null && left.EqualsCore(right);
 }

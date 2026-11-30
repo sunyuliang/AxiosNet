@@ -293,6 +293,117 @@ public sealed class CompatBehaviorTests
     /// <summary>上一版 ns2.0 shim 的写法（对照基线）：令牌被丢弃。</summary>
     private static Task<byte[]> OldReadAsByteArrayIgnoringToken(HttpContent content) => content.ReadAsByteArrayAsync();
 
+    [Fact]
+    public void 兼容_吊销策略装上校验回调()
+    {
+        var options = new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions { RevocationMode = X509RevocationMode.Offline }
+        };
+
+        using var handler = (HttpClientHandler)DefaultHandlerFactory.Create(options, options.ProjectDefaultTransport());
+
+        Assert.NotNull(handler.ServerCertificateCustomValidationCallback);
+    }
+
+    [Fact]
+    public void 兼容_默认吊销策略不装回调()
+    {
+        var options = new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions()
+        };
+
+        using var handler = (HttpClientHandler)DefaultHandlerFactory.Create(options, options.ProjectDefaultTransport());
+
+        Assert.Null(handler.ServerCertificateCustomValidationCallback);
+    }
+
+    [Fact]
+    public void 兼容_调用方回调优先于吊销策略()
+    {
+        var calls = 0;
+        var options = new ConnectionPoolOptions
+        {
+            ServerCertificateCustomValidationCallback = (_, _, _, _) =>
+            {
+                calls++;
+                return true;
+            },
+            CertificateValidation = new CertificateValidationOptions { RevocationMode = X509RevocationMode.Offline }
+        };
+
+        using var handler = (HttpClientHandler)DefaultHandlerFactory.Create(options, options.ProjectDefaultTransport());
+        var accepted = handler.ServerCertificateCustomValidationCallback!(
+            new HttpRequestMessage(),
+            null,
+            null,
+            SslPolicyErrors.None);
+
+        Assert.True(accepted);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void 兼容_吊销回调拒绝运行时报错的证书()
+    {
+        var options = new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions { RevocationMode = X509RevocationMode.Offline }
+        };
+
+        using var handler = (HttpClientHandler)DefaultHandlerFactory.Create(options, options.ProjectDefaultTransport());
+
+        // 运行时已判出主机名不匹配：吊销回调不做「重建链抹掉错误」的补救，直接拒。
+        Assert.False(handler.ServerCertificateCustomValidationCallback!(
+            new HttpRequestMessage(),
+            null,
+            null,
+            SslPolicyErrors.RemoteCertificateNameMismatch));
+    }
+
+    [Fact]
+    public void 兼容_关闭_AIA_下载被拒绝()
+    {
+        var options = new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions { AllowAiaDownloads = false }
+        };
+
+        var ex = Assert.Throws<AxiosException>(() => new HttpConnectionPool(options));
+
+        Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
+        Assert.Contains("AllowAiaDownloads", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 兼容_命名档的_AIA_关闭也被拒绝()
+    {
+        var options = new ConnectionPoolOptions()
+            .AddTransport("egress-a", new ConnectionTransportOptions
+            {
+                CertificateValidation = new CertificateValidationOptions { AllowAiaDownloads = false }
+            });
+
+        var ex = Assert.Throws<AxiosException>(() => new HttpConnectionPool(options));
+
+        Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
+        Assert.Contains("Transports['egress-a']", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 兼容_吊销模式取值非法被拒绝()
+    {
+        var options = new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions { RevocationMode = (X509RevocationMode)42 }
+        };
+
+        var ex = Assert.Throws<AxiosException>(() => new HttpConnectionPool(options));
+
+        Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
+    }
+
     private sealed class NullHandler : HttpMessageHandler
     {
         /// <summary>一律返回 200 空响应。</summary>

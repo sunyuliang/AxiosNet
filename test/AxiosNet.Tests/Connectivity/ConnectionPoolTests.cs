@@ -626,33 +626,46 @@ public sealed class ConnectionPoolTests
     {
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
 
-        // 闲置窗口不能压到「刚用完就要过期」的量级：本用例要断言「刚发过请求的节点还在」
-        // （104→105 与 116→118 两处），而断言与请求之间只要有 > 闲置窗口 的调度停顿
-        // （GC、线程池排队、并行用例抢 CPU），后台清扫就会把那个节点合法淘汰掉，断言随即假红。
-        // 2 秒给断言留 10 倍余量，清扫间隔仍取 80ms，保证「后台驱逐」这条路本身被真正走到。
+        // 后台清扫由计时器驱动（间隔 50ms、闲置窗口 200ms）。所有「节点还在」的断言都靠用例
+        // 自持一条租约把节点钉住：有在途租约的节点清扫必跳过，判定与计时器、墙钟都无关。
+        // 只有「最终被摘掉」等上界，等不到才失败。
         var poolOptions = new ConnectionPoolOptions
         {
-            IdleHandlerLifetime = TimeSpan.FromSeconds(2),
-            EvictionInterval = TimeSpan.FromMilliseconds(80)
+            IdleHandlerLifetime = TimeSpan.FromMilliseconds(200),
+            EvictionInterval = TimeSpan.FromMilliseconds(50)
         };
         using var pool = new HttpConnectionPool(poolOptions);
         using var client = new AxiosClient(pool: pool);
 
-        await client.GetAsync(server.Url);
-        Assert.Equal(1, pool.GetStatistics().EndpointCount);
-
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (pool.GetStatistics().EndpointCount > 0 && DateTime.UtcNow < deadline)
+        string origin;
+        using (var pinned = pool.Lease(new Uri(server.Url)))
         {
-            await Task.Delay(50);
+            await client.GetAsync(server.Url);
+
+            // 请求复用钉住的那条节点：计数为 1 且就是它。
+            origin = pinned.Origin;
+            Assert.Equal(1, pool.GetStatistics().EndpointCount);
+            Assert.Equal(origin, pool.GetStatistics().Endpoints[0].Origin);
         }
 
-        Assert.Equal(0, pool.GetStatistics().EndpointCount);
+        // 归还后节点空闲：闲置窗口 + 一个清扫间隔内应被后台摘掉。
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var lastCount = pool.GetStatistics().EndpointCount;
+        while (lastCount > 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+            lastCount = pool.GetStatistics().EndpointCount;
+        }
 
-        // 驱逐后再次请求可以透明地重建节点
+        Assert.True(lastCount == 0, $"后台清扫没有摘掉空闲节点：15 秒后仍剩 {lastCount} 个（期望 0）。");
+
+        // 驱逐后再次请求可以透明地重建节点：租约累计数只增不减，多出来的这一条只能来自重建后的节点。
+        var leasesBefore = pool.GetStatistics().TotalLeases;
         var response = await client.GetAsync<JsonElement>(server.Url);
         Assert.Equal(200, response.Status);
-        Assert.Equal(1, pool.GetStatistics().EndpointCount);
+        Assert.True(
+            pool.GetStatistics().TotalLeases > leasesBefore,
+            "驱逐后再次请求没有在池上留下新的租约：节点未被透明重建。");
     }
 
     [Fact]

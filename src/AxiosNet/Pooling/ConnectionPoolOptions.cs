@@ -155,6 +155,9 @@ public sealed class ConnectionPoolOptions
     /// <summary>限制 TLS 协议版本。</summary>
     public SslProtocols? EnabledSslProtocols { get; set; }
 
+    /// <summary>服务端证书的吊销检查与链构建策略；<c>null</c> 表示不查吊销（运行时默认）。</summary>
+    public CertificateValidationOptions? CertificateValidation { get; set; }
+
 #if !NETSTANDARD2_0
     /// <summary>TLS 选项扩展入口：在库构造的 <see cref="SslClientAuthenticationOptions"/> 上做最后调整（回调内的赋值不会被覆盖）。</summary>
     public Action<SslClientAuthenticationOptions>? ConfigureSslOptions { get; set; }
@@ -217,6 +220,7 @@ public sealed class ConnectionPoolOptions
         Credentials = Credentials,
         ServerCertificateCustomValidationCallback = ServerCertificateCustomValidationCallback,
         EnabledSslProtocols = EnabledSslProtocols,
+        CertificateValidation = CertificateValidation,
 #if !NETSTANDARD2_0
         ConfigureSslOptions = ConfigureSslOptions,
         ConnectCallback = ConnectCallback,
@@ -227,13 +231,14 @@ public sealed class ConnectionPoolOptions
 
     /// <summary>
     /// 复制一份独立实例：池内部持有的是副本（<see cref="HttpConnectionPool.Options"/> 也返回副本）。
-    /// 引用型字段（代理、委托）按引用共享。
+    /// 代理、凭据、委托按引用共享；<see cref="CertificateValidation"/> 是可变值对象，单独拷一份。
     /// </summary>
-    /// <remarks>按指针浅拷贝再单独处理命名传输档字典，新增字段无需改动本方法。</remarks>
+    /// <remarks>按指针浅拷贝再单独处理命名传输档字典与证书策略，新增字段无需改动本方法。</remarks>
     public ConnectionPoolOptions Clone()
     {
         var copy = (ConnectionPoolOptions)MemberwiseClone();
         copy._transports = CloneTransports(_transports);
+        copy.CertificateValidation = CertificateValidation?.Clone();
         return copy;
     }
 
@@ -269,6 +274,7 @@ public sealed class ConnectionPoolOptions
                    && ReferenceEquals(Credentials, other.Credentials)
                    && ReferenceEquals(ServerCertificateCustomValidationCallback, other.ServerCertificateCustomValidationCallback)
                    && EnabledSslProtocols == other.EnabledSslProtocols
+                   && CertificateValidationEquals(CertificateValidation, other.CertificateValidation)
                    && ReferenceEquals(HandlerFactory, other.HandlerFactory);
 #if !NETSTANDARD2_0
         same = same
@@ -278,6 +284,13 @@ public sealed class ConnectionPoolOptions
 #endif
         return same && TransportsEqual(_transports, other._transports);
     }
+
+    /// <summary>证书校验策略是否等价：都为 <c>null</c> 视为相同，否则逐项比。</summary>
+    /// <param name="left">一侧策略。</param>
+    /// <param name="right">另一侧策略。</param>
+    /// <returns>等价返回 <c>true</c>。</returns>
+    private static bool CertificateValidationEquals(CertificateValidationOptions? left, CertificateValidationOptions? right)
+        => left is null ? right is null : right is not null && left.EqualsCore(right);
 
     /// <summary>命名传输档表是否等价：档名集合相同，且每个档的设置逐项相等。</summary>
     private static bool TransportsEqual(

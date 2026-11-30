@@ -6,6 +6,13 @@
 
 > **说明：本文件从 `1.5.0` 起建立，此前版本未追述。** 更早的历史（`1.4.x` 及以前）请以 git 提交历史为准；`1.x → 1.5` 的完整迁移对照见 [`docs/breaking-changes-1.5.md`](docs/breaking-changes-1.5.md)（英文：[`docs/breaking-changes-1.5.en.md`](docs/breaking-changes-1.5.en.md)），`1.7 → 1.8` 见 [`docs/breaking-changes-1.8.md`](docs/breaking-changes-1.8.md)（英文：[`docs/breaking-changes-1.8.en.md`](docs/breaking-changes-1.8.en.md)）。每个条目只记录能从版本 tag 与对应提交中取证的改动。
 
+## [Unreleased]
+
+### Added
+
+- 服务端证书校验的 `CertificateValidationOptions`（`RevocationMode` / `RevocationFlag` / `AllowAiaDownloads`），挂在 `ConnectionPoolOptions.CertificateValidation` 与 `ConnectionTransportOptions.CertificateValidation` 上：给服务端证书补吊销检查（CRL / OCSP）。默认 `NoCheck`，与运行时原有行为一致；设 `Online` 即接近浏览器的校验口径。net8.0 直接落到 `SslClientAuthenticationOptions.CertificateChainPolicy`；net6.0 与 netstandard2.0 在验证回调里重建链，`AllowAiaDownloads = false` 在这两个目标上无法生效（AIA 下载发生在运行时那一轮建链），建池时报 `ERR_BAD_OPTION_VALUE` —— 能关 AIA 下载的只有 net8.0。
+  链策略固定带 `serverAuth` 用途：赋值 `CertificateChainPolicy` 会整体替换运行时策略，漏掉它等于放开证书用途校验。
+
 ## [1.8.1] - 2026-11-27
 
 ### Added
