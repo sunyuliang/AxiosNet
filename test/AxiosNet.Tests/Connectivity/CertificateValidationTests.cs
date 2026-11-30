@@ -100,7 +100,14 @@ public sealed class CertificateValidationTests
         var validation = new CertificateValidationOptions { RevocationMode = X509RevocationMode.Offline };
         var options = new ConnectionPoolOptions { CertificateValidation = validation };
 
-        Assert.Same(validation, options.ProjectDefaultTransport().CertificateValidation);
+        var projected = options.ProjectDefaultTransport().CertificateValidation!;
+
+        // 值带过去，但必须是副本：投影结果与 AddTransport 一样，不让调用方事后改写影响池内配置。
+        Assert.NotSame(validation, projected);
+        Assert.True(validation.EqualsCore(projected));
+
+        projected.RevocationMode = X509RevocationMode.Online;
+        Assert.Equal(X509RevocationMode.Offline, validation.RevocationMode);
     }
 
     [Fact]
@@ -146,6 +153,44 @@ public sealed class CertificateValidationTests
     public void PoolOptions_EqualsCore_TreatsBothNullAsEqual()
     {
         Assert.True(new ConnectionPoolOptions().EqualsCore(new ConnectionPoolOptions()));
+    }
+
+    [Fact]
+    public void PoolOptions_EqualsCore_TreatsDefaultPolicyAsUnset()
+    {
+        // 全默认策略不落到 Handler（IsDefault），行为与不配完全相同，判等时不能当成「配了东西」。
+        var unset = new ConnectionPoolOptions();
+        var defaulted = new ConnectionPoolOptions { CertificateValidation = new CertificateValidationOptions() };
+
+        Assert.True(unset.EqualsCore(defaulted));
+        Assert.True(defaulted.EqualsCore(unset));
+        Assert.True(defaulted.EqualsCore(new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions()
+        }));
+    }
+
+    [Fact]
+    public void SharedPool_NullAndDefaultPolicy_AreNotAConflict()
+    {
+        // 回归：此前「一次不配、一次配全默认」会让 EnsureSameOptions 抛 ERR_BAD_OPTION_VALUE，
+        // 而两份配置行为完全一致。共享池由 Release 回收，调用方不持有所有权。
+        var key = "cert-validation-equivalence-" + Guid.NewGuid().ToString("N");
+
+        try
+        {
+            var first = HttpConnectionPool.GetOrCreate(key, new ConnectionPoolOptions());
+            var second = HttpConnectionPool.GetOrCreate(key, new ConnectionPoolOptions
+            {
+                CertificateValidation = new CertificateValidationOptions()
+            });
+
+            Assert.Same(first, second);
+        }
+        finally
+        {
+            HttpConnectionPool.Release(key);
+        }
     }
 
     // ===============================================================
@@ -308,7 +353,16 @@ public sealed class CertificateValidationTests
 
         // net6.0 没有 CertificateChainPolicy：吊销策略只能通过回调补建链。
         Assert.NotNull(created!.SslOptions);
-        Assert.NotNull(created.SslOptions!.RemoteCertificateValidationCallback);
+        var callback = created.SslOptions!.RemoteCertificateValidationCallback;
+        Assert.NotNull(callback);
+
+        // 运行时已判出的错误不补救：直接拒。
+        Assert.False(callback(new object(), null, null, System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch));
+
+        // 回调真的在补建链：一张不在系统信任库里的自签证书必须被拒。
+        // 把 Build 短路成 true、或删掉 errors / null 检查，这条都会红。
+        using var selfSigned = CreateSelfSignedCertificate();
+        Assert.False(callback(new object(), selfSigned, null, System.Net.Security.SslPolicyErrors.None));
     }
 #endif
 
@@ -340,12 +394,36 @@ public sealed class CertificateValidationTests
     // 真实 TLS 握手：吊销检查开着也能连上可信证书
     // ===============================================================
 
+#if NET8_0_OR_GREATER
+    /// <summary>策略独立建链（无调用方回调）时握手仍能完成：自签证书经扩展钩子放进自定义信任根，信任链与吊销策略都参与。</summary>
     [Fact]
     public async Task OfflineRevocation_StillCompletesHandshake()
     {
-        // 覆盖「策略装上后握手仍能完成」这一面：这里由调用方回调接管校验（策略不叠加）。
-        // 策略是否真的收紧由 NameMismatch_StillFailsWithRevocationPolicyInstalled 与
-        // ChainPolicy_RejectsCodeSigningOnlyCertificate 守；CRL 下载取决于公网可达性，不适合做单测断言。
+        using var certificate = CreateSelfSignedCertificate();
+        await using var server = TlsEchoServer.Start(certificate);
+
+        using var client = new AxiosClient(poolOptions: new ConnectionPoolOptions
+        {
+            CertificateValidation = new CertificateValidationOptions { RevocationMode = X509RevocationMode.Offline },
+
+            // 库在本钩子之前已赋好 CertificateChainPolicy（策略非默认），这里只换信任根。
+            ConfigureSslOptions = ssl =>
+            {
+                var policy = ssl.CertificateChainPolicy!;
+                policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                policy.CustomTrustStore.Add(certificate);
+            }
+        });
+
+        var response = await client.GetAsync(server.Url);
+
+        Assert.Equal(200, response.Status);
+    }
+#else
+    /// <summary>调用方回调接管校验时握手能完成（net6.0 无 CertificateChainPolicy，策略本身在该路径上不叠加）。</summary>
+    [Fact]
+    public async Task CallerCallback_CompletesHandshakeWhenRevocationConfigured()
+    {
         using var certificate = CreateSelfSignedCertificate();
         await using var server = TlsEchoServer.Start(certificate);
 
@@ -359,6 +437,7 @@ public sealed class CertificateValidationTests
 
         Assert.Equal(200, response.Status);
     }
+#endif
 
     [Fact]
     public async Task NameMismatch_StillFailsWithRevocationPolicyInstalled()

@@ -84,10 +84,17 @@ public sealed class ConnectionTransportOptions
         return same;
     }
 
-    /// <summary>证书校验策略是否等价：都为 <c>null</c> 视为相同，否则逐项比。</summary>
+    /// <summary>证书校验策略是否等价：为空与全默认视为同一档（两者都不落到 Handler），否则逐项比。</summary>
     /// <param name="left">一侧策略。</param>
     /// <param name="right">另一侧策略。</param>
     /// <returns>等价返回 <c>true</c>。</returns>
     private static bool CertificateValidationEquals(CertificateValidationOptions? left, CertificateValidationOptions? right)
-        => left is null ? right is null : right is not null && left.EqualsCore(right);
+    {
+        // 与 ConnectionPoolOptions 同一口径：全默认不落地，等价于不配。
+        var effectiveLeft = left is { IsDefault: true } ? null : left;
+        var effectiveRight = right is { IsDefault: true } ? null : right;
+        return effectiveLeft is null
+            ? effectiveRight is null
+            : effectiveRight is not null && effectiveLeft.EqualsCore(effectiveRight);
+    }
 }

@@ -131,7 +131,7 @@ public sealed partial class AxiosDynamic : IDynamicMetaObjectProvider, IDictiona
         var count = Count;
         if (arrayIndex > array.Length)
         {
-            // 空集合也要拒：与 List<T>.CopyTo / Array.Copy 一致，下标超界是参数错误而不是「拷 0 个」。
+            // 先于容量判定拦下：否则 array.Length - arrayIndex 为负，消息里会出现「实际只有 -1 个」这种负数容量。
             throw new ArgumentException(
                 $"起始下标 {arrayIndex} 超出目标数组长度 {array.Length}。",
                 nameof(arrayIndex));

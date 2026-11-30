@@ -16,7 +16,7 @@
 
 ### Fixed
 
-- `AxiosDynamic.CopyTo` 在「空集合 + 起始下标超出目标数组长度」时不再当成「拷 0 个」放过，按 `ICollection<T>` 契约抛 `ArgumentException`（与 `List<T>.CopyTo` 一致）。
+- `AxiosDynamic.CopyTo` 在起始下标超出目标数组长度时，改按 `arrayIndex` 参数报错：此前复用「容量不足」那条判定，`ParamName` 指向 `array`、消息里还会出现 `-1` 这类负数剩余容量。异常类型不变（仍是 `ArgumentException`）。
 
 ## [1.8.1] - 2026-11-27
 

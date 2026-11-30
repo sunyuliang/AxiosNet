@@ -34,13 +34,16 @@ public sealed class DynamicDictionaryContractTests
         Assert.Throws<ArgumentOutOfRangeException>(() => dynamic.CopyTo(array, -1));
     }
 
-    /// <summary>空集合也必须按契约拒绝越界下标：与 <c>List&lt;T&gt;.CopyTo</c> 一致，不能当成「拷 0 个」放过。</summary>
+    /// <summary>起始下标超出目标数组长度：按 <c>arrayIndex</c> 参数报错，不再复用「容量不足」那条（后者会把负数剩余容量写进消息）。</summary>
     [Fact]
-    public void CopyTo_EmptySourceWithIndexBeyondLength_ThrowsArgumentException()
+    public void CopyTo_IndexBeyondLength_ReportsArrayIndexParameter()
     {
         var dynamic = new AxiosDynamic();
 
-        Assert.Throws<ArgumentException>(() => dynamic.CopyTo(new KeyValuePair<string, object?>[0], 1));
+        var ex = Assert.Throws<ArgumentException>(() => dynamic.CopyTo(new KeyValuePair<string, object?>[0], 1));
+
+        Assert.Equal("arrayIndex", ex.ParamName);
+        Assert.DoesNotContain("-1", ex.Message, StringComparison.Ordinal);
     }
 
     /// <summary>正常拷贝：内容与顺序都要对得上。</summary>

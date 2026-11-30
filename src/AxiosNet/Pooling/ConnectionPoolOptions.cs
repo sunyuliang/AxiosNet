@@ -213,14 +213,14 @@ public sealed class ConnectionPoolOptions
         return this;
     }
 
-    /// <summary>把本类上的出口字段投影成默认档。</summary>
+    /// <summary>把本类上的出口字段投影成默认档；证书策略深拷一份，与 <see cref="AddTransport"/> 的「保存副本」口径一致。</summary>
     internal ConnectionTransportOptions ProjectDefaultTransport() => new()
     {
         Proxy = Proxy,
         Credentials = Credentials,
         ServerCertificateCustomValidationCallback = ServerCertificateCustomValidationCallback,
         EnabledSslProtocols = EnabledSslProtocols,
-        CertificateValidation = CertificateValidation,
+        CertificateValidation = CertificateValidation?.Clone(),
 #if !NETSTANDARD2_0
         ConfigureSslOptions = ConfigureSslOptions,
         ConnectCallback = ConnectCallback,
@@ -285,12 +285,20 @@ public sealed class ConnectionPoolOptions
         return same && TransportsEqual(_transports, other._transports);
     }
 
-    /// <summary>证书校验策略是否等价：都为 <c>null</c> 视为相同，否则逐项比。</summary>
+    /// <summary>证书校验策略是否等价：为空与全默认视为同一档（两者都不落到 Handler），否则逐项比。</summary>
     /// <param name="left">一侧策略。</param>
     /// <param name="right">另一侧策略。</param>
     /// <returns>等价返回 <c>true</c>。</returns>
     private static bool CertificateValidationEquals(CertificateValidationOptions? left, CertificateValidationOptions? right)
-        => left is null ? right is null : right is not null && left.EqualsCore(right);
+    {
+        // 全默认策略与 null 行为完全相同（<see cref="CertificateValidationOptions.IsDefault"/> 时不写 Handler）；
+        // 不作归一化会让命名池在「一份 null、一份全默认」这种等价配置上误报 ERR_BAD_OPTION_VALUE。
+        var effectiveLeft = left is { IsDefault: true } ? null : left;
+        var effectiveRight = right is { IsDefault: true } ? null : right;
+        return effectiveLeft is null
+            ? effectiveRight is null
+            : effectiveRight is not null && effectiveLeft.EqualsCore(effectiveRight);
+    }
 
     /// <summary>命名传输档表是否等价：档名集合相同，且每个档的设置逐项相等。</summary>
     private static bool TransportsEqual(
