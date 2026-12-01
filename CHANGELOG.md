@@ -6,18 +6,21 @@
 
 > **说明：本文件从 `1.5.0` 起建立，此前版本未追述。** 更早的历史（`1.4.x` 及以前）请以 git 提交历史为准；`1.x → 1.5` 的完整迁移对照见 [`docs/breaking-changes-1.5.md`](docs/breaking-changes-1.5.md)（英文：[`docs/breaking-changes-1.5.en.md`](docs/breaking-changes-1.5.en.md)），`1.7 → 1.8` 见 [`docs/breaking-changes-1.8.md`](docs/breaking-changes-1.8.md)（英文：[`docs/breaking-changes-1.8.en.md`](docs/breaking-changes-1.8.en.md)）。每个条目只记录能从版本 tag 与对应提交中取证的改动。
 
-## [Unreleased]
+## [1.8.2] - 2026-12-01
 
 ### Added
 
+- 请求构造链扩展 `AxiosConfigExtensions`（25 个方法）：`new AxiosConfig().WithUrl(..).WithBearer(..).WithBody(..)` 链完直接交给发送入口，不必先 `new` 再逐行赋值。覆盖 url / method / 头 / 凭据 / 查询 / 正文 / 媒体类型 / 超时与总预算 / 取消 / 响应类型 / 正文上限 / 重试 / 熔断 / 幂等键，每项都有对应的 `Without*` 或 `With*Policy` 用来压住实例默认值。
 - 服务端证书校验的 `CertificateValidationOptions`（`RevocationMode` / `RevocationFlag` / `AllowAiaDownloads`），挂在 `ConnectionPoolOptions.CertificateValidation` 与 `ConnectionTransportOptions.CertificateValidation` 上：给服务端证书补吊销检查（CRL / OCSP）。默认 `NoCheck`，与运行时原有行为一致；设 `Online` 即接近浏览器的校验口径。net8.0 直接落到 `SslClientAuthenticationOptions.CertificateChainPolicy`；net6.0 与 netstandard2.0 在验证回调里重建链，`AllowAiaDownloads = false` 在这两个目标上无法生效（AIA 下载发生在运行时那一轮建链），建池时报 `ERR_BAD_OPTION_VALUE` —— 能关 AIA 下载的只有 net8.0。
   链策略固定带 `serverAuth` 用途：赋值 `CertificateChainPolicy` 会整体替换运行时策略，漏掉它等于放开证书用途校验。
-- `AxiosConfigExtensions.WithoutIdempotencyKey()`：在调用点压住实例上默认打开的幂等键（此前请求构造链只能开、不能关）。
 
 ### Fixed
 
 - HEAD / OPTIONS 不再把实例默认正文发出去：`HeadAsync` / `OptionsAsync` 的 `(string, AxiosConfig)` 重载与声明式 `[Head]` / `[Options]` 此前会继承 `Defaults.Body`，与同名的 lambda 重载不一致；正文属于默认段（`Defaults` 本体、未改动的 `Clone()` 副本、没写过正文的配置）时压制，写在按请求配置上的正文（包括从默认值派生后重写的）仍然发送。接口代理（`Create<T>()`）这条路同样压制：`[Head]` / `[Options]` 方法没绑正文时不再继承实例默认值，方法自己声明了正文（`[Body]` 或未标注参数）则照常发送。
 - 把实例默认值（或其 `Clone()` 副本）当按请求配置传回时，`Serialization.TransformRequest` / `TransformResponse` 不再执行两遍：合并层按「派生自本实例默认值」识别继承段，此前只认库自己组装的配置。
+- 401 重放保留调用方自备正文上的全部内容头：此前快照只还原 `Content-Type`，`Content-Encoding` / `Content-Language` 等随重放丢失，服务端会把压缩体当原文读。
+- 响应拦截器在 `onRejected` 里返回同一个兜底响应实例时，第二次请求不再静默交付 `null`：失败分支此前会改写那个响应的 `Data`，而它属于调用方，第一次报错就把它永久改坏，第二次 `DataCast` 看到 `null` 直接放行。
+- 嵌套重试预算在外层拒绝时退还内层令牌，与 `Refund()` 既有注释「预算套预算时内层一起退」一致；此前外层拒绝后内层额度被白白吃掉。
 - `AxiosDynamic.CopyTo` 在起始下标超出目标数组长度时，改按 `arrayIndex` 参数报错：此前复用「容量不足」那条判定，`ParamName` 指向 `array`、消息里还会出现 `-1` 这类负数剩余容量。异常类型不变（仍是 `ArgumentException`）。
 
 ## [1.8.1] - 2026-11-27
@@ -32,7 +35,6 @@
 
 ### Fixed
 
-- 401 重放保留调用方自备正文上的全部内容头：此前快照只还原 `Content-Type`，`Content-Encoding` / `Content-Language` 等随重放丢失，服务端会把压缩体当原文读。
 - 修复优化相关问题。
 
 ## [1.8.0] - 2026-11-23
