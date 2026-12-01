@@ -199,3 +199,32 @@ public interface IInvalidStreamFormatApi
     [Stream((AxiosStreamFormat)99)]
     Task<AxiosResponse<IAsyncEnumerable<Person>>> GetAsync();
 }
+
+// 不携带正文的方法：方法没绑正文时不应继承实例默认的 Body。
+
+public interface IBodylessMethodApi
+{
+    [Head("head")]
+    Task<AxiosResponse<Person>> HeadAsync();
+
+    [Options("options")]
+    Task<AxiosResponse<Person>> OptionsAsync();
+
+    // 带 [Path] 的方法走通用绑定路径（不是字面量快路）：同样不应继承实例默认的正文。
+    [Head("head/{id}")]
+    Task<AxiosResponse<Person>> HeadWithPathAsync([Path] int id);
+
+    [Options("options/{id}")]
+    Task<AxiosResponse<Person>> OptionsWithPathAsync([Path] int id);
+
+    // 整份正文：声明了自己要发正文，照常发送。
+    [Head("head/body")]
+    Task<AxiosResponse<Person>> HeadWithBodyAsync([Body] Person payload);
+
+    [Options("options/body")]
+    Task<AxiosResponse<Person>> OptionsWithBodyAsync([Body] Person payload);
+
+    // 按键名聚合的未标注参数：同样是「方法自己声明了正文」。
+    [Head("head/named")]
+    Task<AxiosResponse<Person>> HeadNamedBodyAsync(Person payload);
+}

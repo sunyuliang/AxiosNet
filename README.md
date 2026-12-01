@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3186%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3085%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-93.78%25_(branch_88.37%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3192%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3091%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-93.76%25_(branch_88.37%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -1838,7 +1838,7 @@ string url = client.GetUri(new GetUserRequest { Id = 5 });                     /
 - 无参 `[Body]` 把该成员的值整份发出：对象不展开属性、数组与标量不加壳、流直接下发。它不能与 `[Body("名")]`、body 方法上的未标注成员、另一个无参 `[Body]` 或 `[Multipart]` 共存，构建期报「整份正文必须独占」并给出两条出路：给别的成员换通道，或把自己改成 `[Body("名")]`。
 - 想排除默认 Body：用 `[Query]` 把成员拉回查询串，`[Header]` / `[HeaderCollection]` / `[Path]` 换通道，`[ApiIgnore]` 完全不发。
 - 默认 Body 支持 JSON 与 `application/x-www-form-urlencoded`；multipart 请标注 `[Multipart]`，其它序列化器（XML / 自定义）请把该成员标成无参 `[Body]`，否则构建期给出明确错误。
-- 没有正文成员（也未标无参 `[Body]`）时不发请求体；有正文成员时即使值全为 `null` 也发送对象（键保留、值为 `null`）。
+- 没有正文成员（也未标无参 `[Body]`）时不发请求体；有正文成员时即使值全为 `null` 也发送对象（键保留、值为 `null`）。HEAD / OPTIONS 方法没有正文成员时连实例默认的 `Defaults.Body` 也不继承（与 `HeadAsync` / `OptionsAsync` 快捷方法一致）；方法自己声明了正文（无参 `[Body]`、`[Body("名")]` 或该方法的未标注成员）则照常发送。
 - 一个属性可同时标多个绑定特性（`[Path]` + `[Header]`）：值只读一次、分别应用。
 - 值格式化：成员上的 `[Format]` 优先，其余走实例默认值 `AxiosConfig.Serialization.ValueText`；声明式必须在实例默认值上设置，在按请求 `configure` 里改会抛 `ERR_BAD_OPTION_VALUE`（见[值格式化](#值格式化)）。
 
@@ -2845,14 +2845,14 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 2970 / 2956 | `net8.0` / `net6.0` | 5926 |
+| `AxiosNet.Tests`（核心 + 声明式） | 2976 / 2962 | `net8.0` / `net6.0` | 5938 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 65 / 60 | `net8.0` / `net472` | 125 |
-| **合计** | **3186 / 3085** | | **6271** |
+| **合计** | **3192 / 3091** | | **6283** |
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **93.78%**、分支覆盖率 **88.37%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **93.76%**、分支覆盖率 **88.37%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

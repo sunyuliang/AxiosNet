@@ -403,6 +403,81 @@ public sealed class InterfaceTests
         Assert.All(server.Received, request => Assert.StartsWith("/users/", request.Path));
     }
 
+    /// <summary>不携带正文的方法（HEAD / OPTIONS）：方法没绑正文时不继承实例默认的 Body，方法自己声明了正文则照常发送。</summary>
+    [Theory]
+    [InlineData("HEAD", "head")]
+    [InlineData("OPTIONS", "options")]
+    public async Task BodylessMethod_DoesNotInheritInstanceDefaultBody(string method, string path)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new Person("ok", 1)));
+        using var client = new ApiClient(server.Url, defaults => defaults.Body = new { leaked = true });
+
+        var api = client.Create<IBodylessMethodApi>();
+        var response = method == "HEAD" ? await api.HeadAsync() : await api.OptionsAsync();
+
+        Assert.Equal(method == "HEAD" ? 204 : 200, response.Status);
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Equal("/" + path, received.Path);
+        Assert.Empty(received.Body);
+    }
+
+    /// <summary>方法自己声明了正文时照常发送：声明式层的压制只针对「从实例默认值继承来的正文」。</summary>
+    [Theory]
+    [InlineData("HEAD", "head/body")]
+    [InlineData("OPTIONS", "options/body")]
+    public async Task BodylessMethod_SendsDeclaredBody(string method, string path)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new Person("ok", 1)));
+        using var client = new ApiClient(server.Url, defaults => defaults.Body = new { leaked = true });
+
+        var api = client.Create<IBodylessMethodApi>();
+        if (method == "HEAD")
+        {
+            await api.HeadWithBodyAsync(new Person("bob", 1));
+        }
+        else
+        {
+            await api.OptionsWithBodyAsync(new Person("bob", 1));
+        }
+
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Equal("/" + path, received.Path);
+        Assert.Contains("\"name\":\"bob\"", Encoding.UTF8.GetString(received.Body));
+    }
+
+    /// <summary>带 [Path] 的不携带正文方法走通用绑定路径（不是字面量快路），同样不继承实例默认的 Body。</summary>
+    [Theory]
+    [InlineData("HEAD", "head/5")]
+    [InlineData("OPTIONS", "options/5")]
+    public async Task BodylessMethodWithPath_DoesNotInheritInstanceDefaultBody(string method, string path)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new Person("ok", 1)));
+        using var client = new ApiClient(server.Url, defaults => defaults.Body = new { leaked = true });
+
+        var api = client.Create<IBodylessMethodApi>();
+        if (method == "HEAD")
+        {
+            await api.HeadWithPathAsync(5);
+        }
+        else
+        {
+            await api.OptionsWithPathAsync(5);
+        }
+
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Equal("/" + path, received.Path);
+        Assert.Empty(received.Body);
+    }
+
     private static ApiClient CreateClient(TestHttpServer server) => new(server.Url);
 
 

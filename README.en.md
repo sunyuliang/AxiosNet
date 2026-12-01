@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3186%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3085%20passed-success)](#build-and-test)
-[![coverage](https://img.shields.io/badge/coverage-93.78%25_(branch_88.37%25)-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3192%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3091%20passed-success)](#build-and-test)
+[![coverage](https://img.shields.io/badge/coverage-93.76%25_(branch_88.37%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [简体中文](README.md) | **English**
@@ -1834,7 +1834,7 @@ string url = client.GetUri(new GetUserRequest { Id = 5 });                     /
 - A bare `[Body]` sends the member's value as the whole body: objects are not spread, arrays and scalars get no key shell, streams go out directly. It cannot coexist with `[Body("name")]`, with undecorated members on a body method, with another bare `[Body]` or with `[Multipart]`; the build fails because the whole body must be exclusive, and the message offers two ways out — move the other member to another channel, or turn this one into `[Body("name")]`.
 - To opt out of the aggregated body: `[Query]` pulls a member back to the query, `[Header]` / `[HeaderCollection]` / `[Path]` change the channel, `[ApiIgnore]` sends nothing.
 - The aggregated body supports JSON and `application/x-www-form-urlencoded`; use `[Multipart]` for multipart and mark the member with a bare `[Body]` for XML / custom serializers (otherwise a clear build-time error is raised).
-- With no body members (and no bare `[Body]`) no body is sent; with at least one, an object is sent even when every value is `null` (keys are kept).
+- With no body members (and no bare `[Body]`) no body is sent; with at least one, an object is sent even when every value is `null` (keys are kept). A HEAD / OPTIONS method with no body members does not inherit the instance default `Defaults.Body` either (matching the `HeadAsync` / `OptionsAsync` shortcuts); a body the method declares itself (bare `[Body]`, `[Body("name")]` or its own undecorated members) is sent as usual.
 - One property may carry several binding attributes (`[Path]` + `[Header]`): the value is read once and applied to each.
 - Value formatting: `[Format]` on the member wins; everything else uses the instance default `AxiosConfig.Serialization.ValueText`. For declarative requests it must be set on the instance defaults — changing it in the per-request `configure` throws `ERR_BAD_OPTION_VALUE` (see [Value formatting](#value-formatting)).
 
@@ -2844,15 +2844,15 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 2970 / 2956 | `net8.0` / `net6.0` | 5926 |
+| `AxiosNet.Tests` (core + declarative) | 2976 / 2962 | `net8.0` / `net6.0` | 5938 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 65 / 60 | `net8.0` / `net472` | 125 |
-| **Total** | **3186 / 3085** | | **6271** |
+| **Total** | **3192 / 3091** | | **6283** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
-Line coverage **93.78%**, branch coverage **88.37%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
+Line coverage **93.76%**, branch coverage **88.37%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

@@ -165,6 +165,11 @@ internal sealed partial class InterfaceMethodMetadata
         {
             config.Body = body;
         }
+        else if (_method == HttpMethod.Head || _method == HttpMethod.Options)
+        {
+            // 不携带正文的方法：方法没绑正文时不继承实例默认的 Body（与请求模型 / 快捷方法同口径）。
+            config.Body = null;
+        }
 
         // 声明级编码：媒体类型决定正文编码（不只是头），集合格式覆盖实例配置。
         if (_contentType is not null)
