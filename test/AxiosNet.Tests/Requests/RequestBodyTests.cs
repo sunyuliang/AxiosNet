@@ -862,6 +862,213 @@ public sealed class RequestBodyTests
     }
 
     [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task ConfigOverload_DoesNotInheritInstanceDefaultBody(string method)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient(new AxiosConfig { Body = new { leaked = true } });
+
+        switch (method)
+        {
+            case "HEAD":
+                await client.HeadAsync(server.Url + "x", new AxiosConfig());
+                await client.HeadAsync(server.Url + "y", (AxiosConfig?)null!);
+                await client.HeadAsync(server.Url + "z", client.Defaults);
+                break;
+            default:
+                await client.OptionsAsync(server.Url + "x", new AxiosConfig());
+                await client.OptionsAsync(server.Url + "y", (AxiosConfig?)null!);
+                await client.OptionsAsync(server.Url + "z", client.Defaults);
+                break;
+        }
+
+        // 构造之后再往默认值上写正文：默认值本体与「未改动的克隆」仍属默认段，同样不发。
+        client.Defaults.Body = new { late = true };
+        switch (method)
+        {
+            case "HEAD":
+                await client.HeadAsync(server.Url + "w", client.Defaults);
+                await client.HeadAsync(server.Url + "v", client.Defaults.Clone());
+                break;
+            default:
+                await client.OptionsAsync(server.Url + "w", client.Defaults);
+                await client.OptionsAsync(server.Url + "v", client.Defaults.Clone());
+                break;
+        }
+
+        Assert.All(server.Received, request => Assert.Equal(method, request.Method));
+        Assert.All(server.Received, request => Assert.Empty(request.Body));
+    }
+
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task ConfigOverload_SendsExplicitlyWrittenBody(string method)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient(new AxiosConfig { Body = new { leaked = true } });
+
+        var config = new AxiosConfig { Body = new { name = "bob" } };
+        switch (method)
+        {
+            case "HEAD":
+                await client.HeadAsync(server.Url + "x", config);
+                break;
+            default:
+                await client.OptionsAsync(server.Url + "x", config);
+                break;
+        }
+
+        var sent = server.Received[0];
+        Assert.Equal(method, sent.Method);
+        Assert.Equal("""{"name":"bob"}""", Body_RequestBody(sent));
+    }
+
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task ConfigOverload_SendsBodyRewrittenOnClonedDefaults(string method)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient(new AxiosConfig { Body = new { leaked = true } });
+
+        // 从实例默认值派生后重写正文：这是本次的显式意图，不能被当成继承来的默认正文压掉。
+        var derived = client.Defaults.Clone();
+        derived.Body = new { name = "bob" };
+
+        switch (method)
+        {
+            case "HEAD":
+                await client.HeadAsync(server.Url + "x", derived);
+                break;
+            default:
+                await client.OptionsAsync(server.Url + "x", derived);
+                break;
+        }
+
+        Assert.Equal("""{"name":"bob"}""", Body_RequestBody(server.Received[0]));
+    }
+
+    /// <summary>
+    /// 正文归属矩阵：正文来源（无 / 构造期默认值 / 构造后写默认值）× 传入形态（9 种）× 不携带正文的方法。
+    /// 判据只有一条——正文写在这份配置自己身上才发出去，来自实例默认段（本体、未改动的克隆、没写过正文的配置）一律压制。
+    /// </summary>
+    [Theory]
+    [InlineData("HEAD", "none")]
+    [InlineData("HEAD", "constructor")]
+    [InlineData("HEAD", "post-write")]
+    [InlineData("OPTIONS", "none")]
+    [InlineData("OPTIONS", "constructor")]
+    [InlineData("OPTIONS", "post-write")]
+    public async Task ConfigOverload_BodyOwnershipMatrix(string method, string source)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new { ok = true }));
+
+        var defaults = new AxiosConfig();
+        if (source == "constructor")
+        {
+            defaults.Body = new { leaked = true };
+        }
+
+        using var client = new AxiosClient(defaults);
+        if (source == "post-write")
+        {
+            client.Defaults.Body = new { late = true };
+        }
+
+        async Task Send(AxiosConfig? config)
+        {
+            if (method == "HEAD")
+            {
+                if (config is null)
+                {
+                    await client.HeadAsync(server.Url + "m", (AxiosConfig)null!);
+                }
+                else
+                {
+                    await client.HeadAsync(server.Url + "m", config);
+                }
+            }
+            else if (config is null)
+            {
+                await client.OptionsAsync(server.Url + "m", (AxiosConfig)null!);
+            }
+            else
+            {
+                await client.OptionsAsync(server.Url + "m", config);
+            }
+        }
+
+        // 上一次的生效配置（回放路径）。
+        var replay = method == "HEAD"
+            ? (await client.HeadAsync(server.Url + "warm")).Config
+            : (await client.OptionsAsync(server.Url + "warm")).Config;
+
+        var rewritten = client.Defaults.Clone();
+        rewritten.Body = new { mine = 1 };
+        var cleared = client.Defaults.Clone();
+        cleared.Body = null;
+
+        var cases = new (string Name, AxiosConfig? Config, bool ExpectBody)[]
+        {
+            ("new AxiosConfig()", new AxiosConfig(), false),
+            ("null", null, false),
+            ("client.Defaults", client.Defaults, false),
+            ("client.Defaults.Clone()", client.Defaults.Clone(), false),
+            ("Clone() + Body", rewritten, true),
+            ("Clone() + Body = null", cleared, false),
+            ("new AxiosConfig { Body }", new AxiosConfig { Body = new { mine = 2 } }, true),
+            ("new AxiosConfig { Body }.Clone()", new AxiosConfig { Body = new { mine = 3 } }.Clone(), true),
+            ("replay of effective config", replay, false),
+        };
+
+        foreach (var item in cases)
+        {
+            await Send(item.Config);
+        }
+
+        var sent = server.Received.Skip(1).ToArray();
+        Assert.Equal(method, sent[0].Method);
+        Assert.Equal(cases.Length, sent.Length);
+        for (var i = 0; i < cases.Length; i++)
+        {
+            Assert.True(
+                cases[i].ExpectBody ? sent[i].Body.Length > 0 : sent[i].Body.Length == 0,
+                $"{method} / {source} / {cases[i].Name}: 期望{(cases[i].ExpectBody ? "发送" : "不发")}正文，实际 {sent[i].Body.Length} 字节");
+        }
+    }
+
+    /// <summary>底层通用入口按配置原样发送：Method 由调用方显式指定，正文不再按 HEAD / OPTIONS 规则压制。</summary>
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task RequestAsync_ExplicitMethod_SendsConfiguredBody(string method)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient(new AxiosConfig { Body = new { mine = 1 } });
+
+        var config = client.Defaults.Clone();
+        config.Method = method == "HEAD" ? HttpMethod.Head : HttpMethod.Options;
+        config.Url = server.Url + "x";
+
+        await client.RequestAsync(config);
+
+        Assert.Equal(method, server.Received[0].Method);
+        Assert.True(server.Received[0].Body.Length > 0);
+    }
+
+    [Theory]
     [InlineData("GET")]
     [InlineData("DELETE")]
     [InlineData("OPTIONS")]

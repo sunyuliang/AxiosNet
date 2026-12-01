@@ -841,6 +841,22 @@ public sealed class ModelBindingTests
         Assert.Equal("/ping", server.Received[1].Path);
     }
 
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task BodylessMethod_DoesNotInheritInstanceDefaultBody(string method)
+    {
+        await using var server = TestHttpServer.Start(_ => new TestResponse(Body: null));
+        using var client = new ApiClient(server.Url, c => c.Body = new { leaked = true });
+
+        IApiRequest<object> request = method == "HEAD" ? new PingRequest() : new OptionsProbeRequest();
+        await client.RequestFullAsync(request);
+
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Empty(received.Body);
+    }
+
     [Fact]
     public async Task Get_PathValueIsUrlEscaped()
     {

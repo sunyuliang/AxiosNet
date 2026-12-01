@@ -42,7 +42,9 @@ public sealed partial class AxiosClient
 
         MergeScalarSettings(merged, perCall, instanceSourced);
         MergeGroupSettings(merged, perCall, instanceSourced);
-        MergeTransformChains(merged, perCall);
+
+        // 派生自本实例默认值的配置：它的整条 transform 链都属于默认段，不能再追加一遍。
+        MergeTransformChains(merged, perCall, ReferenceEquals(perCall.DefaultsOrigin, _defaultsOrigin));
 
         return merged;
     }
@@ -221,7 +223,8 @@ public sealed partial class AxiosClient
     /// <summary>把按请求登记的 transform 追加到实例默认链之后，并记下产物里的继承段长度。</summary>
     /// <param name="merged">已带上实例默认值的合并产物。</param>
     /// <param name="perCall">调用方传入的按请求配置。</param>
-    private static void MergeTransformChains(AxiosConfig merged, AxiosConfig perCall)
+    /// <param name="fromDefaults">按请求配置派生自本实例默认值：它在默认段长度内的链都算继承，不再追加。</param>
+    private static void MergeTransformChains(AxiosConfig merged, AxiosConfig perCall, bool fromDefaults)
     {
         // 顺序稳定：实例默认段 + 本次追加；继承段长度必须在追加之前取。
         var inheritedRequestCount = merged.TransformRequestCount;
@@ -229,7 +232,10 @@ public sealed partial class AxiosClient
 
         if (perCall.HasTransformRequest)
         {
-            var inherited = Math.Min(perCall.TransformInheritedRequest, inheritedRequestCount);
+            // 派生自默认值的配置可能已在默认段之后追加过（如回放上一次的生效配置），继承段不能超过默认段长度。
+            var inherited = Math.Min(
+                fromDefaults ? perCall.TransformRequestCount : perCall.TransformInheritedRequest,
+                inheritedRequestCount);
             foreach (var transform in perCall.Serialization.TransformRequest)
             {
                 if (inherited > 0 && ChainContainsInherited(merged.Serialization.TransformRequest, inherited, transform))
@@ -243,7 +249,9 @@ public sealed partial class AxiosClient
 
         if (perCall.HasTransformResponse)
         {
-            var inherited = Math.Min(perCall.TransformInheritedResponse, inheritedResponseCount);
+            var inherited = Math.Min(
+                fromDefaults ? perCall.TransformResponseCount : perCall.TransformInheritedResponse,
+                inheritedResponseCount);
             foreach (var transform in perCall.Serialization.TransformResponse)
             {
                 if (inherited > 0 && ChainContainsInherited(merged.Serialization.TransformResponse, inherited, transform))

@@ -250,11 +250,15 @@ public sealed partial class AxiosConfig
         {
             _data = value;
             BodySet = true;
+            BodyInherited = false;
         }
     }
 
     /// <summary>是否被显式赋值过（包括赋 <c>null</c>）：合并时区分「没写」与「写了 null」，后者摘掉实例默认值。</summary>
     internal bool BodySet { get; private set; }
+
+    /// <summary><see cref="Body"/> 是否整体来自既定值（实例默认段 / 克隆源）：由 <see cref="AxiosClient"/> 与 <see cref="Clone"/> 维护，显式赋值 <see cref="Body"/> 时清零。</summary>
+    internal bool BodyInherited { get; set; }
 
     // 短路 / 缓存相关的状态同样只在用到时才分配。
     private CacheState? _cacheState;
@@ -381,11 +385,14 @@ public sealed partial class AxiosConfig
         set => SetOptional(ref _authReplay, value, static (state, v) => state.RetainedReplayContent = v);
     }
 
-    /// <summary>transform 链里继承自实例默认的前缀长度（库产出的配置才有，调用方 new 的为 0），合并层据此去重；随 <see cref="Clone"/> 继承。</summary>
+    /// <summary>transform 链里属于默认段的前缀长度（库产出的配置才有，调用方 new 的为 0），合并层据此去重；随 <see cref="Clone"/> 继承。</summary>
     internal int TransformInheritedRequest { get; set; }
 
     /// <summary><see cref="TransformInheritedRequest"/> 的响应侧对应项。</summary>
     internal int TransformInheritedResponse { get; set; }
+
+    /// <summary>默认值的来源实例标识：由 <see cref="AxiosClient"/> 构造期写入，随 <see cref="Clone"/> 复制；调用方 new 的配置为 <c>null</c>。合并层据此认出「派生自本实例默认值」的按请求配置。</summary>
+    internal object? DefaultsOrigin { get; set; }
 
     /// <summary>是否被显式赋值过（含赋 <c>null</c>），用于合并配置时区分「未设置」与「显式清除」。</summary>
     internal bool AuthSet => _transport?.AuthSet ?? false;
@@ -565,6 +572,9 @@ public sealed partial class AxiosConfig
         // 401 重放的持有标记与保留正文都属于那一次发送，克隆出来的是新请求的输入。
         clone.RetainBodyContent = false;
         clone.RetainedReplayContent = null;
+
+        // 克隆出的正文不是写在这个对象上的：整体算既定值，之后再赋值才转成自己写的。
+        clone.BodyInherited = clone.BodySet;
 
         // 门面提供方绑定的是那一次请求的模型实例，克隆是「新请求的输入」。
         clone.InternalCredentialProvider = null;

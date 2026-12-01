@@ -42,6 +42,9 @@ public sealed partial class AxiosClient : IDisposable, IAsyncDisposable
     /// <summary>构造期定稿的重定向上限，只用于把原因写进异常消息（真实行为由连接池 / 注入的 Handler 决定）。</summary>
     private readonly int _maxRedirects;
 
+    /// <summary>默认值的来源标识：写到 <see cref="Defaults"/> 上，随克隆复制，合并层据此认出派生自本实例默认值的配置。</summary>
+    private readonly object _defaultsOrigin = new();
+
     /// <summary>对应 axios instance.defaults：按请求项的默认值（合并到每次请求上）。</summary>
     /// <remarks>连接层与闸门相关的实例级选项在 <see cref="Options"/> 上，构造期固化。</remarks>
     public AxiosConfig Defaults { get; }
@@ -93,6 +96,7 @@ public sealed partial class AxiosClient : IDisposable, IAsyncDisposable
     {
         // 持自己的一份快照：调用方之后改那份对象不能再改写本实例的默认值（与 axios.create 合并出新默认值的直觉一致）。
         Defaults = (defaults ?? new AxiosConfig()).Clone();
+        Defaults.DefaultsOrigin = _defaultsOrigin;
 
         // 持自己的一份快照。
         Options = (options ?? new AxiosClientOptions()).Clone();

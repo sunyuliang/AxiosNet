@@ -152,6 +152,71 @@ public sealed class ConfigMergeTests
         Assert.Equal(2, source.RemoveHeaders.Count);
     }
 
+    [Fact]
+    public async Task InstanceDefaultsAsPerCallConfig_KeepsTransformChainUnchanged()
+    {
+        var requestCalls = 0;
+        var responseCalls = 0;
+        var defaults = new AxiosConfig();
+        defaults.Serialization.TransformRequest.Add((data, _) => { requestCalls++; return data; });
+        defaults.Serialization.TransformResponse.Add((data, _) => { responseCalls++; return data; });
+
+        await using var server = TestHttpServer.Start(_ => Json());
+        defaults.BaseAddress = server.Url;
+
+        using var client = new AxiosClient(defaults);
+
+        // 把实例默认值（或其克隆）当按请求配置传回：默认段只跑一遍，不再追加第二份。
+        await client.RequestAsync(client.Defaults);
+        await client.RequestAsync(client.Defaults.Clone());
+        await client.GetAsync("y", client.Defaults);
+
+        Assert.Equal(3, requestCalls);
+        Assert.Equal(3, responseCalls);
+    }
+
+    [Fact]
+    public async Task Clone_DoesNotChangeTransformSemantics()
+    {
+        var calls = 0;
+        Func<object?, AxiosConfig, object?> shared = (data, _) => { calls++; return data; };
+
+        await using var server = TestHttpServer.Start(_ => Json());
+        using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
+        client.Defaults.Serialization.TransformRequest.Add(shared);
+
+        var perCall = new AxiosConfig { Url = "x" };
+        perCall.Serialization.TransformRequest.Add(shared);
+
+        // 自建配置里的链一律算「本次追加」：克隆前后行为必须一致（默认 1 + 本次 1）。
+        await client.RequestAsync(perCall);
+        Assert.Equal(2, calls);
+
+        calls = 0;
+        await client.RequestAsync(perCall.Clone());
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task ShortcutConfig_AppendedTransformRunsOnceAfterInheritedSegment()
+    {
+        var inherited = 0;
+        var appended = 0;
+        var defaults = new AxiosConfig();
+        defaults.Serialization.TransformRequest.Add((data, _) => { inherited++; return data; });
+
+        await using var server = TestHttpServer.Start(_ => Json());
+        defaults.BaseAddress = server.Url;
+
+        using var client = new AxiosClient(defaults);
+
+        // 快捷方法组装的生效配置：默认段算继承、不重复；本次追加的只跑一次。
+        await client.GetAsync("x", c => c.Serialization.TransformRequest.Add((data, _) => { appended++; return data; }));
+
+        Assert.Equal(1, inherited);
+        Assert.Equal(1, appended);
+    }
+
 // 9：回放不带上一次的按请求 Auth
 
     [Fact]

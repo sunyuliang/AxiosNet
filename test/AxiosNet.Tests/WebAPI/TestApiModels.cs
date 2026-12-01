@@ -62,6 +62,11 @@ public sealed class PingRequest : IApiRequest<object>
 {
 }
 
+[Options("probe")]
+public sealed class OptionsProbeRequest : IApiRequest<object>
+{
+}
+
 [Post("login")]
 public sealed class LoginRequest : IApiRequest<string>
 {

@@ -248,6 +248,11 @@ public sealed partial class ApiClient : IDisposable, IAsyncDisposable
         {
             config.Body = body;
         }
+        else if (config.Method == HttpMethod.Head || config.Method == HttpMethod.Options)
+        {
+            // 不携带正文的方法：模型没绑正文时不继承实例默认的 Body（与快捷方法同口径），Configure 里显式写仍生效。
+            config.Body = null;
+        }
 
         // 类级静态头先写，属性上的 [Header] / [HeaderCollection] 覆盖同名项。
         BindingErrors.Run(

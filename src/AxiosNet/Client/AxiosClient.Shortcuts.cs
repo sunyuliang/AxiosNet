@@ -72,11 +72,11 @@ public sealed partial class AxiosClient
 
     /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> HeadAsync(string url, AxiosConfig config)
-        => SendAsync(WithUrl(config, url, HttpMethod.Head), null);
+        => SendAsync(WithUrl(config, url, HttpMethod.Head, suppressBody: true), null);
 
     /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
     public Task<AxiosResponse<T>> HeadAsync<T>(string url, AxiosConfig config)
-        => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Head));
+        => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Head, suppressBody: true));
 
     /// <summary>对应 axios.options，返回非泛型响应。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
@@ -96,11 +96,11 @@ public sealed partial class AxiosClient
 
     /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, AxiosConfig config)
-        => SendAsync(WithUrl(config, url, HttpMethod.Options), null);
+        => SendAsync(WithUrl(config, url, HttpMethod.Options, suppressBody: true), null);
 
     /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
     public Task<AxiosResponse<T>> OptionsAsync<T>(string url, AxiosConfig config)
-        => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Options));
+        => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Options, suppressBody: true));
 
     /// <summary>对应 axios.post 携带请求体，返回非泛型响应。</summary>
     public Task<AxiosResponse> PostAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
@@ -473,12 +473,16 @@ public sealed partial class AxiosClient
             || MediaTypes.Is(contentType, AxiosContentType.MultipartFormData);
 
     /// <summary>把 url/method 填进调用方传入的配置，交给管线按常规路径合并到实例默认值。</summary>
-    private AxiosConfig WithUrl(AxiosConfig? config, string url, HttpMethod method)
+    /// <param name="config">调用方配置；<c>null</c> 表示未传，按普通快捷路径处理。</param>
+    /// <param name="url">本次请求地址。</param>
+    /// <param name="method">本次请求方法。</param>
+    /// <param name="suppressBody">不携带正文的方法（HEAD / OPTIONS）：正文来自实例默认段（<see cref="Defaults"/> 本体、未改动的克隆、或没写过正文的配置）时不发出去，写在按请求配置上的正文照常发送。</param>
+    private AxiosConfig WithUrl(AxiosConfig? config, string url, HttpMethod method, bool suppressBody = false)
     {
         // null 表示未传配置，按普通快捷路径处理。
         if (config is null)
         {
-            return Shortcut(url, method, null, default);
+            return Shortcut(url, method, null, default, suppressBody: suppressBody);
         }
 
         // 与快捷方法同一套校验：url 为 null / 空白直接报错。
@@ -488,9 +492,28 @@ public sealed partial class AxiosClient
         }
 
         // 不就地修改调用方传入的 config；Clone() 同时清掉 EffectiveMerged。
+        // 这份副本只是换了 url/method，正文归属仍是调用方那份的（Clone 会把正文重新标成既定值，这里还原）。
+        var bodyInherited = config.BodyInherited;
         var copy = config.Clone();
+        copy.BodyInherited = bodyInherited;
         copy.Url = url;
         copy.Method = method;
+
+        // 与 Shortcut 同一口径：正文属于实例默认段时不带出去。
+        if (suppressBody && IsInheritedBody(config, copy))
+        {
+            copy.Body = null;
+        }
+
         return copy;
     }
+
+    /// <summary>判断配置里的正文是否整体属于实例默认段（默认值本体 / 未改动的克隆 / 没写过正文的配置）。</summary>
+    /// <param name="source">调用方传入的原始配置。</param>
+    /// <param name="copy">已填好 url / method 的副本，正文归属已还原为来源那份的。</param>
+    /// <returns><c>true</c> 表示正文来自默认段，不携带正文的方法不应发出去。</returns>
+    private bool IsInheritedBody(AxiosConfig source, AxiosConfig copy)
+        => ReferenceEquals(source, Defaults)
+            || !copy.BodySet
+            || (copy.BodyInherited && ReferenceEquals(copy.DefaultsOrigin, _defaultsOrigin));
 }

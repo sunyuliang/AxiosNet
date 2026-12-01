@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- HEAD / OPTIONS 不再把实例默认正文发出去：`HeadAsync` / `OptionsAsync` 的 `(string, AxiosConfig)` 重载与声明式 `[Head]` / `[Options]` 此前会继承 `Defaults.Body`，与同名的 lambda 重载不一致；正文属于默认段（`Defaults` 本体、未改动的 `Clone()` 副本、没写过正文的配置）时压制，写在按请求配置上的正文（包括从默认值派生后重写的）仍然发送。
+- 把实例默认值（或其 `Clone()` 副本）当按请求配置传回时，`Serialization.TransformRequest` / `TransformResponse` 不再执行两遍：合并层按「派生自本实例默认值」识别继承段，此前只认库自己组装的配置。
 - `AxiosDynamic.CopyTo` 在起始下标超出目标数组长度时，改按 `arrayIndex` 参数报错：此前复用「容量不足」那条判定，`ParamName` 指向 `array`、消息里还会出现 `-1` 这类负数剩余容量。异常类型不变（仍是 `ArgumentException`）。
 
 ## [1.8.1] - 2026-11-27
