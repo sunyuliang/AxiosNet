@@ -142,6 +142,11 @@ internal sealed class FormattedValueConverter<T> : JsonConverter<T>
     }
 
     /// <summary>把格式化后的字符串还原成目标类型：<c>string</c> 直通，其余走 <c>TypeConverter</c>。</summary>
+    /// <remarks>
+    /// 转换失败一律包成 <see cref="JsonException"/>：<c>Convert.ChangeType</c> 抛的是
+    /// <see cref="InvalidCastException"/> / <see cref="FormatException"/>，直接漏出去会让
+    /// 「按 <c>catch (JsonException)</c> 处理反序列化失败」的调用方漏接。
+    /// </remarks>
     private static object Parse(string text, Type target)
     {
         if (target == typeof(string))
@@ -149,13 +154,22 @@ internal sealed class FormattedValueConverter<T> : JsonConverter<T>
             return text;
         }
 
-        var converter = TypeDescriptor.GetConverter(target);
-        if (converter.CanConvertFrom(typeof(string)))
+        try
         {
-            return converter.ConvertFromInvariantString(text)!;
-        }
+            var converter = TypeDescriptor.GetConverter(target);
+            if (converter.CanConvertFrom(typeof(string)))
+            {
+                return converter.ConvertFromInvariantString(text)!;
+            }
 
-        return Convert.ChangeType(text, target, CultureInfo.InvariantCulture)!;
+            return Convert.ChangeType(text, target, CultureInfo.InvariantCulture)!;
+        }
+        catch (Exception ex) when (ex is not JsonException and not OperationCanceledException)
+        {
+            throw new JsonException(
+                $"[Format] 桥无法把 \"{text}\" 还原成 {target.Name}：该类型既不支持字符串转换，也无法用 Convert.ChangeType 转换。",
+                ex);
+        }
     }
 }
 #endif

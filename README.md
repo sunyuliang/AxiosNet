@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3192%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3091%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-93.76%25_(branch_88.37%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3237%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3119%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-94.01%25_(branch_88.77%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -2845,14 +2845,14 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 2976 / 2962 | `net8.0` / `net6.0` | 5938 |
+| `AxiosNet.Tests`（核心 + 声明式） | 3021 / 2990 | `net8.0` / `net6.0` | 6011 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 65 / 60 | `net8.0` / `net472` | 125 |
-| **合计** | **3192 / 3091** | | **6283** |
+| **合计** | **3237 / 3119** | | **6356** |
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **93.76%**、分支覆盖率 **88.37%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **94.01%**、分支覆盖率 **88.77%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

@@ -525,6 +525,59 @@ public sealed class DynamicTests
         Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.Cause);
     }
 
+    /// <summary>
+    /// 索引写：必须经 <c>dynamic</c> 才走 DLR 的 <c>BindSetIndex</c>；
+    /// 静态类型 <see cref="AxiosDynamic"/> 上的 <c>data["k"] = v</c> 直接命中 CLR 索引器，覆盖不到这条路径。
+    /// </summary>
+    [Fact]
+    public void DynamicIndexWrite_RoutesThroughDlrBinding()
+    {
+        dynamic data = new AxiosDynamic();
+
+        data["name"] = "alice";
+        data["age"] = 18L;
+
+        Assert.Equal("alice", (string)data["name"]);
+        Assert.Equal(18L, (long)data["age"]);
+        Assert.Equal(2, ((IDictionary<string, object?>)data).Count);
+    }
+
+    /// <summary>
+    /// 链式索引写：DLR 绑定要回传写入值才能连续赋值，回传的是被赋的那个值。
+    /// </summary>
+    [Fact]
+    public void DynamicIndexWrite_ReturnsAssignedValueForChaining()
+    {
+        dynamic data = new AxiosDynamic();
+
+        object? assigned = data["a"] = 7L;
+
+        Assert.Equal(7L, assigned);
+        Assert.Equal(7L, (long)data["a"]);
+    }
+
+    /// <summary>
+    /// 多参数索引：本类型只支持单键，多参数交给 DLR 默认回退 → 绑定失败（而不是静默取到 null）。
+    /// </summary>
+    [Fact]
+    public void MultiParameterIndex_Read_FallsBackAndThrows()
+    {
+        dynamic data = new AxiosDynamic();
+        data["a"] = 1L;
+
+        Assert.Throws<Microsoft.CSharp.RuntimeBinder.RuntimeBinderException>(() => data["a", "b"]);
+    }
+
+    /// <summary>多参数索引写同样回退到 DLR 默认绑定并失败，不能悄悄写进某个槽位。</summary>
+    [Fact]
+    public void MultiParameterIndex_Write_FallsBackAndThrows()
+    {
+        dynamic data = new AxiosDynamic();
+
+        Assert.Throws<Microsoft.CSharp.RuntimeBinder.RuntimeBinderException>(() => data["a", "b"] = 1L);
+        Assert.Empty((IDictionary<string, object?>)data);
+    }
+
     /// <summary>同一个源码位置的成员读取（模拟用户代码里固定的 call site）。</summary>
     private static object? ReadName(dynamic value) => value.name;
 

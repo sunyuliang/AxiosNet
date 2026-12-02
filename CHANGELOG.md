@@ -6,6 +6,12 @@
 
 > **说明：本文件从 `1.5.0` 起建立，此前版本未追述。** 更早的历史（`1.4.x` 及以前）请以 git 提交历史为准；`1.x → 1.5` 的完整迁移对照见 [`docs/breaking-changes-1.5.md`](docs/breaking-changes-1.5.md)（英文：[`docs/breaking-changes-1.5.en.md`](docs/breaking-changes-1.5.en.md)），`1.7 → 1.8` 见 [`docs/breaking-changes-1.8.md`](docs/breaking-changes-1.8.md)（英文：[`docs/breaking-changes-1.8.en.md`](docs/breaking-changes-1.8.en.md)）。每个条目只记录能从版本 tag 与对应提交中取证的改动。
 
+## [Unreleased]
+
+### Fixed
+
+- `[Format]` JSON 桥（`AxiosJsonFormat.ApplyTo`）在读取方向把转换失败统一包成 `JsonException`：目标类型既没有字符串转换器、`Convert.ChangeType` 也转不动时，此前会漏出裸 `InvalidCastException` / `FormatException`，按 `catch (JsonException)` 处理反序列化失败的调用方接不到。异常类型与同方法内「非字符串 token」的抛错一致，原始异常保留在 `InnerException`。
+
 ## [1.8.2] - 2026-12-01
 
 ### Added
