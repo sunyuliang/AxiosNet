@@ -39,7 +39,8 @@ internal static class MultipartBodyBuilder
         try
         {
             // claimed：本次装配已用掉的流。
-            CollectParts(null, data, content, encoding, config, ref path, claimed: new HashSet<Stream>(ReferenceEqualityComparer.Instance));
+            var policy = new MultipartFlattenPolicy(content, encoding, config, new HashSet<Stream>(ReferenceEqualityComparer.Instance));
+            ObjectGraphFlattener.Flatten(null, data, new FlattenEntry(), ref path, ref policy);
             return content;
         }
         catch (Exception ex)
@@ -69,271 +70,140 @@ internal static class MultipartBodyBuilder
         }
     }
 
-    /// <summary>按值形态把数据项装配进容器：文件类 → 文件部件，标量 → 文本字段，字典 / 集合 / POCO 递归展开。</summary>
-    private static void CollectParts(
-        string? name,
-        object? value,
-        MultipartFormDataContent content,
-        Encoding encoding,
-        AxiosConfig config,
-        ref ObjectPath path,
-        HashSet<Stream> claimed,
-        FormPartOverride partOverride = default,
-        ValueFormat? memberFormat = null)
+    /// <summary>multipart 通道策略：文件类 / 二进制写文件部件，文本写同名字段，集合同名重复展开，<c>FormData</c> 下传覆盖与格式。</summary>
+    private struct MultipartFlattenPolicy : IObjectGraphPolicy<MultipartFlattenPolicy>
     {
-        // 字段名选择器从 config 读取。
-        var nameSelector = config.SerializationOrNull?.FormFieldName;
-        switch (value)
+        private readonly MultipartFormDataContent _content;
+        private readonly Encoding _encoding;
+        private readonly AxiosConfig _config;
+        private readonly HashSet<Stream> _claimed;
+
+        public MultipartFlattenPolicy(MultipartFormDataContent content, Encoding encoding, AxiosConfig config, HashSet<Stream> claimed)
         {
-            case null:
-                return;
+            _content = content;
+            _encoding = encoding;
+            _config = config;
+            _claimed = claimed;
+        }
 
-            case FormFile file:
-                // 值自带的声明是默认值，声明覆盖压过它。
-                ClaimStream(file.Content, claimed);
-                AddFilePart(
-                    content,
-                    name,
-                    new StreamContent(file.Content),
-                    config,
-                    partOverride,
-                    file.FileName,
-                    file.ContentType,
-                    file.FieldName);
-                return;
+        /// <summary>multipart 始终跳过 <c>[JsonIgnore]</c> 成员。</summary>
+        public bool SkipIgnoredMembers => true;
 
-            case HttpContent part:
+        /// <summary>字典键按字段名选择器拼装。</summary>
+        public string KeyName(string? prefix, string key)
+            => BodyFields.CombineName(_config.SerializationOrNull?.FormFieldName, prefix, key);
+
+        /// <summary>成员名按字段名选择器拼装。</summary>
+        public string MemberName(string? prefix, in ShapeMember member)
+            => BodyFields.CombineName(_config.SerializationOrNull?.FormFieldName, prefix, member.FieldName);
+
+        /// <summary>同名重复展开不使用元素序号命名。</summary>
+        public string? ArrayItemName(string? prefix, int index) => prefix;
+
+        /// <summary>字典条目重置部件覆盖；<c>FormData</c> 按字段名下传覆盖与格式。</summary>
+        public void PrepareDictionaryEntry(object dictionary, string key, ref FlattenEntry entry)
+        {
+            entry.PartOverride = default;
+
+            if (dictionary is not FormData formData)
             {
-                // 调用方自带部件：只补缺失的 Name，其余原样保留。
-                string field;
-                try
-                {
-                    field = RequireName(name);
-                }
-                catch
-                {
-                    // 装配失败也要释放。
-                    part.Dispose();
-                    throw;
-                }
-
-                AddUserPart(content, part, field);
                 return;
             }
 
-            case JsonElement element:
+            if (formData.Overrides.TryGetValue(key, out var declared))
             {
-                var sink = new MultipartJsonSink(content, encoding, config.SerializationOrNull?.ValueText);
-                JsonFlattener.Flatten(name, element, nameSelector, ref sink);
-                return;
+                entry.PartOverride = declared;
             }
 
-            case string text:
-                content.Add(
-                    new StringContent(
-                        ValueText.Format(text, ValueTextChannel.Multipart, memberFormat, config.SerializationOrNull?.ValueText)!,
-                        encoding),
-                    RequireName(name));
-                return;
-
-            case byte[] bytes:
-                AddFilePart(content, name, new ByteArrayContent(bytes), config, partOverride);
-                return;
-
-            case ReadOnlyMemory<byte> memory:
-                AddFilePart(content, name, new ReadOnlyMemoryContent(memory), config, partOverride);
-                return;
-
-            case Memory<byte> memory:
-                AddFilePart(content, name, new ReadOnlyMemoryContent(memory), config, partOverride);
-                return;
-
-            case ArraySegment<byte> segment:
-                AddFilePart(content, name, new ReadOnlyMemoryContent(segment.AsMemory()), config, partOverride);
-                return;
-
-            case Stream stream:
-                ClaimStream(stream, claimed);
-                AddFilePart(content, name, new StreamContent(stream), config, partOverride);
-                return;
-
-            case IDictionary<string, object?> genericDictionary:
+            if (formData.Formats.TryGetValue(key, out var declaredFormat))
             {
-                // 含 ExpandoObject（dynamic）；覆盖与格式化按字段名下传。
-                var overrides = (genericDictionary as FormData)?.Overrides;
-                var formats = (genericDictionary as FormData)?.Formats;
-                path.Enter(genericDictionary);
-                try
-                {
-                    foreach (var entry in genericDictionary)
-                    {
-                        var entryOverride = overrides is not null && overrides.TryGetValue(entry.Key, out var declared)
-                            ? declared
-                            : default;
-                        var entryFormat = formats is not null && formats.TryGetValue(entry.Key, out var declaredFormat)
-                            ? declaredFormat
-                            : memberFormat;
-
-                        CollectParts(
-                            BodyFields.CombineName(nameSelector, name, entry.Key),
-                            entry.Value,
-                            content,
-                            encoding,
-                            config,
-                            ref path,
-                            claimed,
-                            entryOverride,
-                            entryFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(genericDictionary);
-                }
-
-                return;
-            }
-
-            // 只实现 IReadOnlyDictionary 的字典单独处理，不走 POCO 反射。
-            case IReadOnlyDictionary<string, object?> readOnlyDictionary:
-            {
-                path.Enter(readOnlyDictionary);
-                try
-                {
-                    foreach (var entry in readOnlyDictionary)
-                    {
-                        CollectParts(
-                            BodyFields.CombineName(nameSelector, name, entry.Key),
-                            entry.Value,
-                            content,
-                            encoding,
-                            config,
-                            ref path,
-                            claimed,
-                            memberFormat: memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(readOnlyDictionary);
-                }
-
-                return;
-            }
-
-            case IDictionary dictionary:
-            {
-                path.Enter(dictionary);
-                try
-                {
-                    foreach (DictionaryEntry entry in dictionary)
-                    {
-                        if (entry.Key is null)
-                        {
-                            continue;
-                        }
-
-                        CollectParts(
-                            BodyFields.CombineName(nameSelector, name, entry.Key.ToString() ?? string.Empty),
-                            entry.Value,
-                            content,
-                            encoding,
-                            config,
-                            ref path,
-                            claimed,
-                            memberFormat: memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(dictionary);
-                }
-
-                return;
+                entry.Format = declaredFormat;
             }
         }
 
-        var type = value.GetType();
-        if (ScalarTypes.IsScalarType(type))
+        /// <summary>文件类 / 用户部件 / JSON 树在结构分派之前处理。</summary>
+        public bool TryWriteSpecial(string? name, object value, in FlattenEntry entry)
         {
-            content.Add(
-                new StringContent(ValueText.Format(value, ValueTextChannel.Multipart, memberFormat, config.SerializationOrNull?.ValueText)!, encoding),
+            switch (value)
+            {
+                case FormFile file:
+                    // 值自带的声明是默认值，声明覆盖压过它。
+                    ClaimStream(file.Content, _claimed);
+                    AddFilePart(_content, name, new StreamContent(file.Content), _config, entry.PartOverride, file.FileName, file.ContentType, file.FieldName);
+                    return true;
+
+                case HttpContent part:
+                {
+                    // 调用方自带部件：只补缺失的 Name，其余原样保留。
+                    string field;
+                    try
+                    {
+                        field = RequireName(name);
+                    }
+                    catch
+                    {
+                        // 装配失败也要释放。
+                        part.Dispose();
+                        throw;
+                    }
+
+                    AddUserPart(_content, part, field);
+                    return true;
+                }
+
+                case JsonElement element:
+                {
+                    var sink = new MultipartJsonSink(_content, _encoding, _config.SerializationOrNull?.ValueText);
+                    JsonFlattener.Flatten(name, element, _config.SerializationOrNull?.FormFieldName, ref sink);
+                    return true;
+                }
+
+                case Stream stream:
+                    ClaimStream(stream, _claimed);
+                    AddFilePart(_content, name, new StreamContent(stream), _config, entry.PartOverride);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>叶子：二进制形态写文件部件，其余文本写同名字段。</summary>
+        public void WriteLeaf(string? name, object value, in FlattenEntry entry)
+        {
+            if (ScalarTypes.IsBinaryType(value.GetType()))
+            {
+                HttpContent part;
+                switch (value)
+                {
+                    case byte[] bytes:
+                        part = new ByteArrayContent(bytes);
+                        break;
+                    case ReadOnlyMemory<byte> memory:
+                        part = new ReadOnlyMemoryContent(memory);
+                        break;
+                    case Memory<byte> memory:
+                        part = new ReadOnlyMemoryContent(memory);
+                        break;
+                    default:
+                        part = new ReadOnlyMemoryContent(((ArraySegment<byte>)value).AsMemory());
+                        break;
+                }
+
+                AddFilePart(_content, name, part, _config, entry.PartOverride);
+                return;
+            }
+
+            _content.Add(
+                new StringContent(ValueText.Format(value, ValueTextChannel.Multipart, entry.Format, _config.SerializationOrNull?.ValueText)!, _encoding),
                 RequireName(name));
-            return;
         }
 
-        // 只实现 IDictionary<string,T> 的自定义字典。
-        if (value is IEnumerable mapValue && QueryMap.CanEnumerate(mapValue))
+        /// <summary>multipart 的集合按同名重复部件展开。</summary>
+        public ObjectGraphElements HandleEnumerable(string? prefix, IEnumerable values, in FlattenEntry entry, out List<object?>? replacement)
         {
-            path.Enter(mapValue);
-            try
-            {
-                foreach (var entry in QueryMap.Enumerate(mapValue))
-                {
-                    CollectParts(
-                        BodyFields.CombineName(nameSelector, name, entry.Key),
-                        entry.Value,
-                        content,
-                        encoding,
-                        config,
-                        ref path,
-                        claimed,
-                        memberFormat: memberFormat);
-                }
-            }
-            finally
-            {
-                path.Exit(mapValue);
-            }
-
-            return;
-        }
-
-        if (value is IEnumerable enumerable)
-        {
-            path.Enter(value);
-            try
-            {
-                foreach (var item in enumerable)
-                {
-                    // 集合逐项应用同一份声明。
-                    CollectParts(name, item, content, encoding, config, ref path, claimed, partOverride, memberFormat);
-                }
-            }
-            finally
-            {
-                path.Exit(value);
-            }
-
-            return;
-        }
-
-        // 嵌套 POCO：成员清单来自对象形状。
-        path.Enter(value);
-        try
-        {
-            var shape = ShapeCache.Get(type, name);
-            foreach (var member in shape.Members)
-            {
-                if (member.Ignored)
-                {
-                    continue;
-                }
-
-                CollectParts(
-                    BodyFields.CombineName(nameSelector, name, member.FieldName),
-                    member.GetValue(value),
-                    content,
-                    encoding,
-                    config,
-                    ref path,
-                    claimed,
-                    memberFormat: member.Format);
-            }
-        }
-        finally
-        {
-            path.Exit(value);
+            replacement = null;
+            return ObjectGraphElements.SameNameElements;
         }
     }
 

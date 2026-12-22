@@ -67,6 +67,22 @@ public sealed class OptionsProbeRequest : IApiRequest<object>
 {
 }
 
+[Head("ping/multipart")]
+[Multipart]
+public sealed class MultipartPingRequest : IApiRequest<object>
+{
+    [Part]
+    public string? Note { get; set; }
+}
+
+[Options("probe/multipart")]
+[Multipart]
+public sealed class MultipartOptionsRequest : IApiRequest<object>
+{
+    [Part]
+    public string? Note { get; set; }
+}
+
 [Post("login")]
 public sealed class LoginRequest : IApiRequest<string>
 {

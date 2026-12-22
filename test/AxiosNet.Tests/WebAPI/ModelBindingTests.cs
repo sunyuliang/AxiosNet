@@ -857,6 +857,23 @@ public sealed class ModelBindingTests
         Assert.Empty(received.Body);
     }
 
+    /// <summary>multipart 模型在 HEAD / OPTIONS 下全部部件为 null 时同样不继承实例默认的 Body。</summary>
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task MultipartBodylessMethod_DoesNotInheritInstanceDefaultBody(string method)
+    {
+        await using var server = TestHttpServer.Start(_ => new TestResponse(Body: null));
+        using var client = new ApiClient(server.Url, c => c.Body = new { leaked = true });
+
+        IApiRequest<object> request = method == "HEAD" ? new MultipartPingRequest() : new MultipartOptionsRequest();
+        await client.RequestFullAsync(request);
+
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Empty(received.Body);
+    }
+
     [Fact]
     public async Task Get_PathValueIsUrlEscaped()
     {

@@ -167,7 +167,7 @@ public sealed partial class ApiClient : IDisposable, IAsyncDisposable
         CancellationToken cancellationToken)
     {
         var metadata = AcquireMetadata(request.GetType());
-        var config = BuildConfig(metadata, request, configure, cancellationToken);
+        var config = metadata.BuildConfig(Axios, request, configure, cancellationToken);
         return new PreparedRequest(config, ApplyAuthorization(metadata.Authorization, request, config));
     }
 
@@ -183,7 +183,7 @@ public sealed partial class ApiClient : IDisposable, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
         var metadata = AcquireMetadata(request.GetType());
-        var config = BuildConfig(metadata, request, configure: null, cancellationToken: default);
+        var config = metadata.BuildConfig(Axios, request, configure: null, cancellationToken: default);
         return BindingErrors.Run(
             config,
             request.GetType().Name,
@@ -208,107 +208,6 @@ public sealed partial class ApiClient : IDisposable, IAsyncDisposable
         {
             throw AxiosException.InvalidOption(ex.Message, config: null, inner: ex);
         }
-    }
-
-    /// <summary>按请求模型的声明拼出这次请求的配置：路由、静态头、绑定参数与授权都在这条路径上落地。</summary>
-    private AxiosConfig BuildConfig(
-        RequestModelMetadata metadata,
-        object request,
-        Action<AxiosConfig>? configure,
-        CancellationToken cancellationToken)
-    {
-        // 格式化钩子只有实例默认值一个来源，绑定参数时就要用。
-        var formatter = Axios.Defaults.Serialization.ValueText;
-        var target = request.GetType().Name;
-        var config = Axios.NewEffectiveConfig();
-        config.Method = metadata.Method;
-
-        // 声明式装配失败统一归 ERR_BAD_REQUEST（路径 / 查询 / 头 / 正文同口径）。
-        config.Url = BindingErrors.Run(
-            config,
-            target,
-            (metadata, request, formatter),
-            static state => state.metadata.ResolveUrl(state.request, state.formatter));
-
-        // 无查询参数时不写：显式 null 表示摘掉实例默认值。
-        if (BindingErrors.Run(
-                config,
-                target,
-                (metadata, request, formatter),
-                static state => state.metadata.ResolveQuery(state.request, state.formatter)) is { } query)
-        {
-            config.Params = query;
-        }
-
-        if (BindingErrors.Run(
-                config,
-                target,
-                (metadata, request, formatter),
-                static state => state.metadata.ResolveBody(state.request, state.formatter)) is { } body)
-        {
-            config.Body = body;
-        }
-        else if (config.Method == HttpMethod.Head || config.Method == HttpMethod.Options)
-        {
-            // 不携带正文的方法：模型没绑正文时不继承实例默认的 Body（与快捷方法同口径），Configure 里显式写仍生效。
-            config.Body = null;
-        }
-
-        // 类级静态头先写，属性上的 [Header] / [HeaderCollection] 覆盖同名项。
-        BindingErrors.Run(
-            config,
-            target,
-            (metadata, config),
-            static state => state.metadata.ApplyStaticHeaders(state.config));
-
-        BindingErrors.Run(
-            config,
-            target,
-            (metadata, request, config, formatter),
-            static state => state.metadata.ApplyHeaders(state.request, state.config, state.formatter));
-
-        // 类 / 属性级编码声明是默认值，可被 Configure 与调用方 configure 覆盖。
-        if (metadata.ContentType is { } declaredContentType)
-        {
-            config.ContentType = declaredContentType;
-        }
-
-        if (metadata.QueryCollectionFormat is { } declaredCollectionFormat)
-        {
-            config.Serialization.CollectionFormat = declaredCollectionFormat;
-        }
-
-        // 仅在调用方传入可取消的令牌时才写入：None 会覆盖实例默认令牌。
-        if (cancellationToken.CanBeCanceled)
-        {
-            config.CancellationToken = cancellationToken;
-        }
-
-        (request as IApiRequestConfigurable)?.Configure(config);
-        configure?.Invoke(config);
-
-        // 绑定期后再改 ValueText 会让 URL / 头 / 正文分属两个钩子，直接报错。
-        if (!ReferenceEquals(config.Serialization.ValueText, formatter))
-        {
-            throw AxiosException.InvalidOption(
-                $"请求模型 {target} 在绑定期之后修改了 Serialization.ValueText：路径 / 查询 / 请求头 / 正文已按原钩子定型，改了不会重算。"
-                + "请把钩子设在客户端实例默认值上（AxiosClient.Defaults.Serialization.ValueText）；"
-                + "直接调用（GetAsync / PostAsync 等）的按请求配置不受此限制。",
-                config);
-        }
-
-        // [Multipart] 模型：Content-Type 由库设定；调用方或 Configure 显式设置过则保留。
-        if (metadata.IsMultipart && !config.ContentTypeSet)
-        {
-            config.ContentType = AxiosContentType.MultipartFormData;
-        }
-
-        // 顺序与快捷方法一致：先写完头，再执行删头。
-        AxiosClient.ApplyRemoveHeaders(config);
-
-        // 本次请求的装配失败改判器：内核在请求成型阶段抛错时用它换成 ERR_BAD_REQUEST。
-        config.ConstructionFailureMap = metadata.FailureMapper;
-        return config;
     }
 
     /// <summary>授权链路：<see cref="AllowAnonymousAttribute"/> 清空凭据来源；返回的适配器 <c>null</c> 表示本次没走托管凭据。</summary>

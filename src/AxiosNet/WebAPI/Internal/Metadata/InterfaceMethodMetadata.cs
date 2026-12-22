@@ -116,96 +116,25 @@ internal sealed partial class InterfaceMethodMetadata
         }
     }
 
-    /// <summary>把参数绑定成配置：URL / 查询 / 请求体（含 multipart）→ 声明级静态头 → 参数头（后者覆盖同名项）。</summary>
-    private AxiosConfig BuildConfig(ApiClient client, object?[] args)
-    {
-        // 配置从实例默认值的副本起步（与快捷方法 / 请求模型同一条起点），本次请求项只覆盖它需要改的部分。
-        var formatter = client.Axios.Defaults.Serialization.ValueText;
-        var config = client.Axios.NewEffectiveConfig();
-        config.Method = _method!;
-
-        // 声明式装配失败统一归 ERR_BAD_REQUEST（路径 / 查询 / 头 / 正文同口径）。
-        config.Url = BindingErrors.Run(
-            config,
+    /// <summary>把参数绑定成配置：URL / 查询 / 请求体（含 multipart）→ 声明级编码 → 头 → 收尾，写入顺序由装配器统一。</summary>
+    private AxiosConfig BuildConfig(ApiClient client, object?[] args, CancellationToken cancellationToken)
+        => DeclarativeConfigAssembler.Build<object?>(
+            client.Axios,
+            _method!,
             _target,
-            (_plan, _pathTemplate, args, formatter),
-            static state => state._plan!.ResolveUrl(state._pathTemplate!, state.args, state.formatter));
+            args,
+            _plan!,
+            _pathTemplate!,
+            _isMultipart,
+            _partBindings,
+            _contentType,
+            _queryCollectionFormat,
+            cancellationToken,
+            _failureMapper,
+            hookState: null,
+            hook: null);
 
-        if (BindingErrors.Run(
-                config,
-                _target,
-                (_plan, args, formatter),
-                static state => state._plan!.ResolveQuery(state.args, state.formatter)) is { } query)
-        {
-            config.Params = query;
-        }
-
-        if (_isMultipart)
-        {
-            if (BindingErrors.Run(
-                    config,
-                    _target,
-                    (@this: this, args),
-                    static state => state.@this.ResolveMultipartBody(state.args)) is { } resolved)
-            {
-                config.Body = resolved;
-            }
-
-            // 与请求模型一致：multipart 方法默认 content-type，显式配置优先。
-            if (!config.ContentTypeSet)
-            {
-                config.ContentType = AxiosContentType.MultipartFormData;
-            }
-        }
-        else if (BindingErrors.Run(
-                     config,
-                     _target,
-                     (_plan, args, formatter),
-                     static state => state._plan!.ResolveBodyValue(state.args, state.formatter)) is { } body)
-        {
-            config.Body = body;
-        }
-        else if (_method == HttpMethod.Head || _method == HttpMethod.Options)
-        {
-            // 不携带正文的方法：方法没绑正文时不继承实例默认的 Body（与请求模型 / 快捷方法同口径）。
-            config.Body = null;
-        }
-
-        // 声明级编码：媒体类型决定正文编码（不只是头），集合格式覆盖实例配置。
-        if (_contentType is not null)
-        {
-            config.ContentType = _contentType;
-        }
-
-        if (_queryCollectionFormat is { } collectionFormat)
-        {
-            config.Serialization.CollectionFormat = collectionFormat;
-        }
-
-        // 声明级静态头先写，参数上的 [Header] / [HeaderCollection] 覆盖同名项
-        BindingErrors.Run(
-            config,
-            _target,
-            (_plan, config),
-            static state => state._plan!.ApplyStaticHeaders(state.config));
-
-        BindingErrors.Run(
-            config,
-            _target,
-            (_plan, args, config, formatter),
-            static state => state._plan!.ApplyHeaders(state.args, state.config, state.formatter));
-
-        // 与快捷方法同一顺序：所有头都写完（含声明级删头的撤销）再执行删头。
-        AxiosClient.ApplyRemoveHeaders(config);
-        config.ConstructionFailureMap = _failureMapper;
-        return config;
-    }
-
-    /// <summary>接口方法的 multipart 请求体：参数即表单，全部参数为 null 时不发送请求体（与请求模型一致）。</summary>
-    private object? ResolveMultipartBody(object?[] args)
-        => MultipartFormAssembler.Build(_target, _partBindings, args);
-
-    /// <summary>调用前准备：写入调用方取消令牌、按需组装调用上下文并跑授权（同步完成，不包 Task）。</summary>
+    /// <summary>调用前准备：按需组装调用上下文并跑授权（同步完成，不包 Task）。</summary>
     /// <remarks>
     /// 只有凭据提供方 / 错误工厂会读实参时才建调用对象；两者都不在时授权拿不到载荷，但授予路径
     /// （免鉴权清空 / 静态凭据方案校验）都不读它。
@@ -213,15 +142,8 @@ internal sealed partial class InterfaceMethodMetadata
     private ApiInterfaceInvocation? Prepare(
         ApiClient client,
         object?[] args,
-        AxiosConfig config,
-        CancellationToken cancellationToken)
+        AxiosConfig config)
     {
-        // 仅在调用方传入可取消的令牌时才写入：None 会覆盖实例默认令牌
-        if (cancellationToken.CanBeCanceled)
-        {
-            config.CancellationToken = cancellationToken;
-        }
-
         var payload = client.RequiresInvocationPayload
             ? new ApiInterfaceInvocation(_interfaceType!, _methodName!, args)
             : null;
@@ -241,8 +163,8 @@ internal sealed partial class InterfaceMethodMetadata
         // 装配期异常按异步方法的时序交给返回的 Task：调用方 await 时才看到，不在这里同步抛出。
         try
         {
-            var config = BuildConfig(client, args);
-            var invocation = Prepare(client, args, config, cancellationToken);
+            var config = BuildConfig(client, args, cancellationToken);
+            var invocation = Prepare(client, args, config);
 
             return client.SendAsync<T>(invocation, config, invocation?.Auth, cancellationToken, _target);
         }
@@ -257,8 +179,8 @@ internal sealed partial class InterfaceMethodMetadata
     {
         try
         {
-            var config = BuildConfig(client, args);
-            var invocation = Prepare(client, args, config, cancellationToken);
+            var config = BuildConfig(client, args, cancellationToken);
+            var invocation = Prepare(client, args, config);
 
             return client.SendUntypedAsync(invocation, config, invocation?.Auth, cancellationToken, _target);
         }
@@ -280,8 +202,8 @@ internal sealed partial class InterfaceMethodMetadata
     {
         try
         {
-            var config = BuildConfig(client, args);
-            var invocation = Prepare(client, args, config, cancellationToken);
+            var config = BuildConfig(client, args, cancellationToken);
+            var invocation = Prepare(client, args, config);
 
             return client.SendWithoutBodyAsync(invocation, config, invocation?.Auth, cancellationToken, _target);
         }
@@ -388,30 +310,17 @@ internal sealed partial class InterfaceMethodMetadata
         return args;
     }
 
-    /// <summary>字面量快路的配置装配：在实例默认值的副本上只填本次请求项，不走绑定计划。</summary>
+    /// <summary>字面量快路的配置装配：字面量路由与整份正文直接写入，收尾顺序与通用路径共用装配器。</summary>
     private AxiosConfig BuildLiteralConfig(ApiClient client, object? rootBody, CancellationToken cancellationToken)
     {
-        var formatter = client.Axios.Defaults.Serialization.ValueText;
-        var config = client.Axios.NewEffectiveConfig();
-        config.Method = _method!;
-        config.Url = _pathTemplate!;
-
-        // 正文与通用路径同口径：格式化失败归装配失败（ERR_BAD_REQUEST），不把用户钩子的异常原样抛出。
-        config.Body = BindingErrors.Run(
-            config,
+        var config = DeclarativeConfigAssembler.BuildLiteral(
+            client.Axios,
+            _method!,
             _target,
-            (rootBody, formatter),
-            static state => BindingPlan.ResolveRootValue(state.rootBody, format: null, state.formatter));
-
-        config.ConstructionFailureMap = _failureMapper;
-
-        // 与通用路径同一顺序：删头在取消令牌与授权之前。快路形状没有静态头，不需要写头。
-        AxiosClient.ApplyRemoveHeaders(config);
-
-        if (cancellationToken.CanBeCanceled)
-        {
-            config.CancellationToken = cancellationToken;
-        }
+            _pathTemplate!,
+            rootBody,
+            cancellationToken,
+            _failureMapper);
 
         // 快路只在没有凭据提供方 / 错误工厂时走到这里：授权不会去读调用载荷。
         client.ApplyAuthorization(_authorization, request: null, config);
@@ -425,13 +334,7 @@ internal sealed partial class InterfaceMethodMetadata
         CancellationToken cancellationToken,
         AxiosStreamFormat format)
     {
-        var config = BuildConfig(client, args);
-
-        if (cancellationToken.CanBeCanceled)
-        {
-            config.CancellationToken = cancellationToken;
-        }
-
+        var config = BuildConfig(client, args, cancellationToken);
         var invocation = new ApiInterfaceInvocation(_interfaceType!, _methodName!, args);
 
         // 流式发送内核自己跑授权，这里不再重复。

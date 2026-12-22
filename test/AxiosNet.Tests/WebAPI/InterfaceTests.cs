@@ -478,6 +478,33 @@ public sealed class InterfaceTests
         Assert.Empty(received.Body);
     }
 
+    /// <summary>multipart 方法在 HEAD / OPTIONS 下全部部件为 null 时同样不继承实例默认的正文。</summary>
+    [Theory]
+    [InlineData("HEAD", "head/multipart")]
+    [InlineData("OPTIONS", "options/multipart")]
+    public async Task MultipartBodylessMethod_DoesNotInheritInstanceDefaultBody(string method, string path)
+    {
+        await using var server = TestHttpServer.Start(req => req.Method == "HEAD"
+            ? new TestResponse(204, "No Content")
+            : TestJson.Response(new Person("ok", 1)));
+        using var client = new ApiClient(server.Url, defaults => defaults.Body = new { leaked = true });
+
+        var api = client.Create<IBodylessMethodApi>();
+        if (method == "HEAD")
+        {
+            await api.HeadMultipartAsync();
+        }
+        else
+        {
+            await api.OptionsMultipartAsync();
+        }
+
+        var received = Assert.Single(server.Received);
+        Assert.Equal(method, received.Method);
+        Assert.Equal("/" + path, received.Path);
+        Assert.Empty(received.Body);
+    }
+
     private static ApiClient CreateClient(TestHttpServer server) => new(server.Url);
 
 

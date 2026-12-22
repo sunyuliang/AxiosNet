@@ -44,7 +44,7 @@ public sealed partial class ApiClient
         ArgumentNullException.ThrowIfNull(request);
 
         var metadata = AcquireMetadata(request.GetType());
-        var config = BuildConfig(metadata, request, configure, cancellationToken);
+        var config = metadata.BuildConfig(Axios, request, configure, cancellationToken);
 
         return await SendStreamAsync<TItem>(request, metadata.Authorization, config, cancellationToken, format, request.GetType().Name)
             .ConfigureAwait(false);

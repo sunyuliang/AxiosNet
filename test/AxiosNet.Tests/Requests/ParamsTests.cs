@@ -1,4 +1,5 @@
 
+using AxiosNet.Metadata;
 using AxiosNet.Pooling;
 using AxiosNet.Serialization;
 using AxiosNet.Tests.Infrastructure;
@@ -35,6 +36,21 @@ public sealed class ParamsTests
 
         Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
         Assert.Empty(server.Received);
+    }
+
+    /// <summary>根 params 是 <see cref="PreformattedValue"/> 时没有键名可用：按非法根类型报错，不当成普通对象反射展开。</summary>
+    [Fact]
+    public void Params_PreformattedValueAtRoot_IsRejectedAsInvalidRoot()
+    {
+        using var client = new AxiosClient(new AxiosConfig { BaseAddress = "https://example.com/" });
+
+        var ex = Assert.Throws<AxiosException>(() => client.GetUri(c =>
+        {
+            c.Url = "search";
+            c.Params = new PreformattedValue("a=1&b=2");
+        }));
+
+        Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
     }
 
     [Fact]

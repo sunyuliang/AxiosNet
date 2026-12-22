@@ -365,90 +365,27 @@ internal static class ParamsSerializer
         var path = new ObjectPath();
         try
         {
-            var pairs = new QueryPairs();
+            var format = config?.SerializationOrNull?.CollectionFormat ?? AxiosCollectionFormat.Brackets;
+
+            // 实例级钩子要下传到嵌套叶子。
+            var formatter = config?.SerializationOrNull?.ValueText;
+            if (paramsObj is JsonElement rootElement
+                && rootElement.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                    or JsonValueKind.True or JsonValueKind.False)
+            {
+                // 标量根没有可表达的键名，按非法根类型报错。
+                throw InvalidParamsRoot(paramsObj, config);
+            }
+
+            var policy = new QueryFlattenPolicy(format, formatter, config);
             try
             {
-                var format = config?.SerializationOrNull?.CollectionFormat ?? AxiosCollectionFormat.Brackets;
-
-                // 实例级钩子要下传到嵌套叶子。
-                var formatter = config?.SerializationOrNull?.ValueText;
-                if (paramsObj is JsonElement rootElement)
-                {
-                    // JsonElement 按 JSON 树展开，不走反射。
-                    if (rootElement.ValueKind is JsonValueKind.String or JsonValueKind.Number
-                        or JsonValueKind.True or JsonValueKind.False)
-                    {
-                        throw InvalidParamsRoot(paramsObj, config);
-                    }
-
-                    AppendJsonElement(null, rootElement, ref pairs, format, formatter);
-                }
-                else if (paramsObj is IDictionary<string, object> stringKeyedDictionary)
-                {
-                    // ExpandoObject（dynamic）等仅实现泛型字典的类型
-                    foreach (var entry in stringKeyedDictionary)
-                    {
-                        Append(EscapeKey(entry.Key), entry.Value, ref pairs, ref path, format, memberFormat: null, formatter);
-                    }
-                }
-                else if (paramsObj is IReadOnlyDictionary<string, object> readOnlyDictionary)
-                {
-                    // 只实现 IReadOnlyDictionary 的字典：按键值对展开。
-                    foreach (var entry in readOnlyDictionary)
-                    {
-                        Append(EscapeKey(entry.Key), entry.Value, ref pairs, ref path, format, memberFormat: null, formatter);
-                    }
-                }
-                else if (paramsObj is IDictionary dictionary)
-                {
-                    foreach (DictionaryEntry entry in dictionary)
-                    {
-                        if (entry.Key is null)
-                        {
-                            continue;
-                        }
-
-                        Append(EscapeKey(entry.Key.ToString()!), entry.Value, ref pairs, ref path, format, memberFormat: null, formatter);
-                    }
-                }
-                else if (QueryMap.CanEnumerate(paramsObj))
-                {
-                    // 只实现 IDictionary<string,T> 的自定义字典：按键值对展开。
-                    foreach (var entry in QueryMap.Enumerate(paramsObj))
-                    {
-                        Append(EscapeKey(entry.Key), entry.Value, ref pairs, ref path, format, memberFormat: null, formatter);
-                    }
-                }
-                else if (paramsObj is not byte[] && paramsObj is IEnumerable items)
-                {
-                    // 根集合用下标作键。
-                    var index = 0;
-                    foreach (var item in items)
-                    {
-                        Append("[" + index + "]", item, ref pairs, ref path, format, memberFormat: null, formatter);
-                        index++;
-                    }
-                }
-                else if (IsScalar(paramsObj))
-                {
-                    // 标量没有可表达的键名，按非法根类型报错。
-                    throw InvalidParamsRoot(paramsObj, config);
-                }
-                else
-                {
-                // 根对象：形状决定成员顺序与键名；query 展平不跳过 [JsonIgnore]。
-                    var shape = ShapeCache.Get(paramsObj.GetType());
-                    foreach (var member in shape.Members)
-                    {
-                        Append(member.EscapedName, member.GetValue(paramsObj), ref pairs, ref path, format, member.Format, formatter);
-                    }
-                }
-
-                return pairs.Build();
+                ObjectGraphFlattener.Flatten(null, paramsObj, new FlattenEntry(), ref path, ref policy);
+                return policy.Build();
             }
             finally
             {
-                pairs.Dispose();
+                policy.Release();
             }
         }
         catch (DataCycleException ex)
@@ -467,242 +404,154 @@ internal static class ParamsSerializer
             $"params 的类型 '{paramsObj.GetType()}' 无法序列化为查询串：请传对象 / 字典 / 集合，"
             + "或已经序列化好的查询串（string，如 \"a=1&b=2\"）。", config);
 
-    /// <summary>把单个值按实际形态展平成查询键值对：null 跳过。</summary>
-    /// <param name="prefix">已拼好的键名前缀。</param>
-    /// <param name="value">待展平的值。</param>
-    /// <param name="pairs">收集结果的键值对集合。</param>
-    /// <param name="path">展平路径（递归与判环用）。</param>
-    /// <param name="format">集合参数的分隔风格。</param>
-    /// <param name="memberFormat">成员级格式化：只作用于标量叶子，集合逐元素继承。</param>
-    /// <param name="formatter">实例级格式化钩子：成员声明缺失时生效。</param>
-    private static void Append(
-        string prefix,
-        object? value,
-        ref QueryPairs pairs,
-        ref ObjectPath path,
-        AxiosCollectionFormat format,
-        ValueFormat? memberFormat,
-        Func<object?, ValueTextChannel, string?>? formatter)
+    /// <summary>查询串通道策略：键名按 <c>encodeURIComponent</c> 转义且保留方括号，集合按 <see cref="AxiosCollectionFormat"/> 展开，<c>JsonElement</c> 按 JSON 树展开。</summary>
+    private struct QueryFlattenPolicy : IObjectGraphPolicy<QueryFlattenPolicy>
     {
-        // 与 axios 一致：null 跳过。
-        if (value is null)
+        /// <summary>本次查询串的键值对缓冲。</summary>
+        private QueryPairs _pairs;
+
+        /// <summary>集合展开形态（Brackets / Multi / 其它分隔形态）。</summary>
+        private readonly AxiosCollectionFormat _format;
+
+        /// <summary>实例级格式化钩子（<c>Serialization.ValueText</c>）。</summary>
+        private readonly Func<object?, ValueTextChannel, string?>? _formatter;
+
+        /// <summary>配置（仅用于非法根类型报错时附上上下文）。</summary>
+        private readonly AxiosConfig? _config;
+
+        public QueryFlattenPolicy(
+            AxiosCollectionFormat format,
+            Func<object?, ValueTextChannel, string?>? formatter,
+            AxiosConfig? config)
         {
-            return;
+            _pairs = default;
+            _format = format;
+            _formatter = formatter;
+            _config = config;
         }
 
-        // 调用方已定型的文本：直接写入，不再套格式化。
-        if (value is PreformattedValue formatted)
+        /// <summary>拼出最终查询串。</summary>
+        internal string Build() => _pairs.Build();
+
+        /// <summary>归还键值对缓冲。</summary>
+        internal void Release() => _pairs.Dispose();
+
+        /// <summary>查询串展平不跳过 <c>[JsonIgnore]</c> 成员（与 axios params 一致）。</summary>
+        public bool SkipIgnoredMembers => false;
+
+        /// <summary>字典键：根层直接转义，嵌套层拼 <c>prefix[键]</c>。</summary>
+        public string KeyName(string? prefix, string key)
+            => prefix is null ? EscapeKey(key) : prefix + "[" + EscapeKey(key) + "]";
+
+        /// <summary>成员名：根层用转义名，嵌套层拼预转义后缀。</summary>
+        public string MemberName(string? prefix, in ShapeMember member)
+            => prefix is null ? member.EscapedName : prefix + member.BracketSuffix;
+
+        /// <summary>数组元素名：根数组用 <c>[i]</c>，嵌套数组用 <c>a[]</c>。</summary>
+        public string? ArrayItemName(string? prefix, int index)
+            => prefix is null ? "[" + index + "]" : prefix + "[]";
+
+        /// <summary>查询串没有条目级上下文覆盖。</summary>
+        public void PrepareDictionaryEntry(object dictionary, string key, ref FlattenEntry entry)
         {
-            pairs.Add(prefix, EscapeValue(formatted.Text));
-            return;
         }
 
-        // 二进制叶子按 base64 输出，必须在 IEnumerable 分支之前判。
-        if (ScalarTypes.IsBinaryType(value.GetType()))
+        /// <summary>已定型文本直接写入；<c>JsonElement</c> 按查询串规则展开。</summary>
+        public bool TryWriteSpecial(string? name, object value, in FlattenEntry entry)
         {
-            pairs.Add(
-                prefix,
-                EscapeValue(ValueText.Format(value, ValueTextChannel.Query, memberFormat, formatter)!));
-            return;
-        }
-
-        if (value is JsonElement element)
-        {
-            AppendJsonElement(prefix, element, ref pairs, format, formatter);
-            return;
-        }
-
-        if (value is IDictionary<string, object> stringKeyedNested)
-        {
-            // 嵌套 ExpandoObject：prefix[key]=value
-            path.Enter(stringKeyedNested);
-            try
+            if (value is PreformattedValue formatted)
             {
-                foreach (var entry in stringKeyedNested)
+                if (name is null)
                 {
-                    Append($"{prefix}[{EscapeKey(entry.Key)}]", entry.Value, ref pairs, ref path, format, memberFormat, formatter);
-                }
-            }
-            finally
-            {
-                path.Exit(stringKeyedNested);
-            }
-
-            return;
-        }
-
-        // 只实现 IReadOnlyDictionary 的字典：按键值对展开。
-        if (value is IReadOnlyDictionary<string, object> readOnlyNested)
-        {
-            path.Enter(readOnlyNested);
-            try
-            {
-                foreach (var entry in readOnlyNested)
-                {
-                    Append($"{prefix}[{EscapeKey(entry.Key)}]", entry.Value, ref pairs, ref path, format, memberFormat, formatter);
-                }
-            }
-            finally
-            {
-                path.Exit(readOnlyNested);
-            }
-
-            return;
-        }
-
-        if (value is IDictionary dict)
-        {
-            path.Enter(dict);
-            try
-            {
-                foreach (DictionaryEntry entry in dict)
-                {
-                    if (entry.Key is null)
-                    {
-                        continue;
-                    }
-
-                    Append($"{prefix}[{EscapeKey(entry.Key.ToString()!)}]", entry.Value, ref pairs, ref path, format, memberFormat, formatter);
-                }
-            }
-            finally
-            {
-                path.Exit(dict);
-            }
-
-            return;
-        }
-
-        // 只实现 IDictionary<string,T> 的自定义字典：按键值对展开。
-        if (value is IEnumerable mapValue && value is not string && value is not byte[] && QueryMap.CanEnumerate(mapValue))
-        {
-            path.Enter(mapValue);
-            try
-            {
-                foreach (var entry in QueryMap.Enumerate(mapValue))
-                {
-                    Append($"{prefix}[{EscapeKey(entry.Key)}]", entry.Value, ref pairs, ref path, format, memberFormat, formatter);
-                }
-            }
-            finally
-            {
-                path.Exit(mapValue);
-            }
-
-            return;
-        }
-
-        if (value is not string && value is not byte[] && value is IEnumerable enumerable)
-        {
-            if (format != AxiosCollectionFormat.Brackets)
-            {
-                AppendCollection(prefix, enumerable, ref pairs, ref path, format, memberFormat, formatter);
-                return;
-            }
-
-            path.Enter(value);
-            try
-            {
-                foreach (var item in enumerable)
-                {
-                    Append($"{prefix}[]", item, ref pairs, ref path, format, memberFormat, formatter);
-                }
-            }
-            finally
-            {
-                path.Exit(value);
-            }
-
-            return;
-        }
-
-        if (IsScalar(value))
-        {
-            pairs.Add(
-                prefix,
-                EscapeValue(ValueText.Format(value, ValueTextChannel.Query, memberFormat, formatter)!));
-            return;
-        }
-
-        // 嵌套对象：prefix[prop]=value（不跳过 [JsonIgnore]）。
-        path.Enter(value);
-        try
-        {
-            var shape = ShapeCache.Get(value.GetType(), prefix);
-            foreach (var member in shape.Members)
-            {
-                Append(prefix + member.BracketSuffix, member.GetValue(value), ref pairs, ref path, format, member.Format, formatter);
-            }
-        }
-        finally
-        {
-            path.Exit(value);
-        }
-    }
-
-    /// <summary>非默认集合形态：<see cref="AxiosCollectionFormat.Multi"/> 展开成重复键，其余分隔形态拼成一个值（元素含对象时回落到方括号形态）。</summary>
-    private static void AppendCollection(
-        string prefix,
-        IEnumerable enumerable,
-        ref QueryPairs pairs,
-        ref ObjectPath path,
-        AxiosCollectionFormat format,
-        ValueFormat? memberFormat,
-        Func<object?, ValueTextChannel, string?>? formatter)
-    {
-        path.Enter(enumerable);
-        try
-        {
-            // 其余分隔形态需物化一次，先判全标量。
-            if (format == AxiosCollectionFormat.Multi)
-            {
-                foreach (var item in enumerable)
-                {
-                    Append(prefix, item, ref pairs, ref path, format, memberFormat, formatter);
+                    // 根节点没有键名：与根标量同口径报非法根类型（不能当普通对象展开）。
+                    throw InvalidParamsRoot(formatted, _config);
                 }
 
-                return;
+                // 调用方已定型的文本：直接写入，不再套格式化。
+                _pairs.Add(name, EscapeValue(formatted.Text));
+                return true;
             }
 
-            var items = enumerable as ICollection is { Count: > 0 } counted
+            if (value is JsonElement element)
+            {
+                AppendJsonElement(name, element, ref _pairs, _format, _formatter);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>叶子：根标量按非法根类型报错，其余按查询通道转义后写入。</summary>
+        public void WriteLeaf(string? name, object value, in FlattenEntry entry)
+        {
+            if (name is null)
+            {
+                throw InvalidParamsRoot(value, _config);
+            }
+
+            _pairs.Add(name, EscapeValue(ValueText.Format(value, ValueTextChannel.Query, entry.Format, _formatter)!));
+        }
+
+        /// <summary>集合：Brackets 逐元素方括号展开，Multi 同名重复；其余分隔形态先物化，全标量拼一个值，否则回落方括号展开。</summary>
+        public ObjectGraphElements HandleEnumerable(string? prefix, IEnumerable values, in FlattenEntry entry, out List<object?>? replacement)
+        {
+            replacement = null;
+            if (prefix is null || _format == AxiosCollectionFormat.Brackets)
+            {
+                return ObjectGraphElements.Elements;
+            }
+
+            if (_format == AxiosCollectionFormat.Multi)
+            {
+                return ObjectGraphElements.SameNameElements;
+            }
+
+            // 其余分隔形态需物化一次，先判是否全标量。
+            var items = values is ICollection { Count: > 0 } counted
                 ? new List<object?>(counted.Count)
                 : new List<object?>();
-            foreach (var item in enumerable)
+            foreach (var item in values)
             {
                 items.Add(item);
             }
 
-            var parts = new List<string>(items.Count);
-            foreach (var item in items)
+            var scalarOnly = true;
+            for (var i = 0; i < items.Count; i++)
             {
+                var item = items[i];
+                if (item is not null && !IsScalar(item))
+                {
+                    scalarOnly = false;
+                    break;
+                }
+            }
+
+            if (!scalarOnly)
+            {
+                replacement = items;
+                return ObjectGraphElements.Elements;
+            }
+
+            var parts = new List<string>(items.Count);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
                 if (item is null)
                 {
                     continue;
                 }
 
-                if (!IsScalar(item))
-                {
-                    foreach (var fallback in items)
-                    {
-                        Append($"{prefix}[]", fallback, ref pairs, ref path, format, memberFormat, formatter);
-                    }
-
-                    return;
-                }
-
                 parts.Add(item is PreformattedValue formatted
                     ? formatted.Text
-                    : ValueText.Format(item, ValueTextChannel.Query, memberFormat, formatter)!);
+                    : ValueText.Format(item, ValueTextChannel.Query, entry.Format, _formatter)!);
             }
 
             if (parts.Count > 0)
             {
-                pairs.Add(prefix, EscapeValue(string.Join(Separator(format), parts)));
+                _pairs.Add(prefix, EscapeValue(string.Join(Separator(_format), parts)));
             }
-        }
-        finally
-        {
-            path.Exit(enumerable);
+
+            return ObjectGraphElements.Handled;
         }
     }
 

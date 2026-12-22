@@ -45,6 +45,7 @@ internal static class FormBodyEncoder
     {
         var pairs = new List<KeyValuePair<string, string>>(Math.Max(4, members.Length));
         var options = new FormFlattenOptions(encoding, config.SerializationOrNull?.FormFieldName, config.SerializationOrNull?.ValueText);
+        var policy = new FormFlattenPolicy(pairs, options);
         var path = new ObjectPath();
         // 键名按线上形态（已百分号编码）登记。
         List<string>? topNames = guardDuplicateKeys ? new List<string>(members.Length) : null;
@@ -56,7 +57,7 @@ internal static class FormBodyEncoder
                 {
                     // 单个结构化正文：字段直接铺到根级。
                     var start = pairs.Count;
-                    CollectFormPairs(null, member.Value, pairs, options, ref path, member.Format);
+                    ObjectGraphFlattener.Flatten(null, member.Value, new FlattenEntry { Format = member.Format }, ref path, ref policy);
                     if (topNames is not null)
                     {
                         for (var i = start; i < pairs.Count; i++)
@@ -71,7 +72,7 @@ internal static class FormBodyEncoder
                 // 聚合正文的键即成员键名，直接作为根级前缀。
                 var name = BodyFields.CombineName(options.NameSelector, null, member.Name);
                 topNames?.Add(EncodeKey(name, encoding));
-                CollectFormPairs(name, member.Value, pairs, options, ref path, member.Format);
+                ObjectGraphFlattener.Flatten(name, member.Value, new FlattenEntry { Format = member.Format }, ref path, ref policy);
             }
         }
         catch (DataCycleException ex)
@@ -178,211 +179,69 @@ internal static class FormBodyEncoder
         return builder.ToString();
     }
 
-    /// <summary>把结构化数据展平为表单键值对；<see cref="JsonElement"/> 按树语义展平（<c>JsonFlattener.Flatten</c>）。</summary>
-    private static void CollectFormPairs(
-        string? prefix,
-        object? value,
-        List<KeyValuePair<string, string>> pairs,
-        FormFlattenOptions options,
-        ref ObjectPath path,
-        ValueFormat? memberFormat)
+    /// <summary>表单通道策略：字段名走 <see cref="FormFlattenOptions.NameSelector"/>，叶子按表单规则转义，文件部件直接拒绝，<see cref="JsonElement"/> 走 <see cref="JsonFlattener"/>。</summary>
+    private struct FormFlattenPolicy : IObjectGraphPolicy<FormFlattenPolicy>
     {
-        switch (value)
+        private readonly List<KeyValuePair<string, string>> _pairs;
+        private readonly FormFlattenOptions _options;
+
+        public FormFlattenPolicy(List<KeyValuePair<string, string>> pairs, FormFlattenOptions options)
         {
-            case null:
-                return;
+            _pairs = pairs;
+            _options = options;
+        }
 
-            case JsonElement element:
+        /// <summary>表单始终跳过 <c>[JsonIgnore]</c> 成员。</summary>
+        public bool SkipIgnoredMembers => true;
+
+        /// <summary>字典键按字段名选择器拼装。</summary>
+        public string KeyName(string? prefix, string key)
+            => BodyFields.CombineName(_options.NameSelector, prefix, key);
+
+        /// <summary>成员名按字段名选择器拼装。</summary>
+        public string MemberName(string? prefix, in ShapeMember member)
+            => BodyFields.CombineName(_options.NameSelector, prefix, member.FieldName);
+
+        /// <summary>数组元素名：根数组用 <c>[i]</c>，嵌套数组用 <c>a[]</c>。</summary>
+        public string? ArrayItemName(string? prefix, int index)
+            => prefix is null ? "[" + index + "]" : prefix + "[]";
+
+        /// <summary>表单没有条目级覆盖。</summary>
+        public void PrepareDictionaryEntry(object dictionary, string key, ref FlattenEntry entry)
+        {
+        }
+
+        /// <summary>JSON 树按表单规则展平；文件部件在表单里无法承载。</summary>
+        public bool TryWriteSpecial(string? name, object value, in FlattenEntry entry)
+        {
+            switch (value)
             {
-                var sink = new FormJsonSink(pairs, options);
-                JsonFlattener.Flatten(prefix, element, options.NameSelector, ref sink);
-                return;
-            }
-
-            case string text:
-                AddPair(prefix, ValueText.Format(text, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-                return;
-
-            // urlencoded 没有二进制表示：用 base64。
-            case byte[] bytes:
-                AddPair(prefix, ValueText.Format(bytes, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-                return;
-
-            case ReadOnlyMemory<byte> memory:
-                AddPair(prefix, ValueText.Format(memory, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-                return;
-
-            case Memory<byte> memory:
-                AddPair(prefix, ValueText.Format(memory, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-                return;
-
-            case ArraySegment<byte> segment:
-                AddPair(prefix, ValueText.Format(segment, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-                return;
-
-            // 文件类内容在 urlencoded 里无法表达。
-            case FormFile:
-            case Stream:
-            case HttpContent:
-                throw new UnsupportedFormValueException("application/x-www-form-urlencoded 无法承载文件部件：请改用 multipart/form-data。");
-
-            case IDictionary<string, object?> genericDictionary:
-            {
-                // 含 ExpandoObject（dynamic）。
-                path.Enter(genericDictionary);
-                try
+                case JsonElement element:
                 {
-                    foreach (var entry in genericDictionary)
-                    {
-                        CollectFormPairs(
-                            BodyFields.CombineName(options.NameSelector, prefix, entry.Key),
-                            entry.Value,
-                            pairs,
-                            options,
-                            ref path,
-                            memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(genericDictionary);
+                    var sink = new FormJsonSink(_pairs, _options);
+                    JsonFlattener.Flatten(name, element, _options.NameSelector, ref sink);
+                    return true;
                 }
 
-                return;
-            }
+                case FormFile:
+                case Stream:
+                case HttpContent:
+                    throw new UnsupportedFormValueException("application/x-www-form-urlencoded 无法承载文件部件：请改用 multipart/form-data。");
 
-            // 只实现 IReadOnlyDictionary 的字典。
-            case IReadOnlyDictionary<string, object?> readOnlyDictionary:
-            {
-                path.Enter(readOnlyDictionary);
-                try
-                {
-                    foreach (var entry in readOnlyDictionary)
-                    {
-                        CollectFormPairs(
-                            BodyFields.CombineName(options.NameSelector, prefix, entry.Key),
-                            entry.Value,
-                            pairs,
-                            options,
-                            ref path,
-                            memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(readOnlyDictionary);
-                }
-
-                return;
-            }
-
-            case IDictionary dictionary:
-            {
-                path.Enter(dictionary);
-                try
-                {
-                    foreach (DictionaryEntry entry in dictionary)
-                    {
-                        if (entry.Key is null)
-                        {
-                            continue;
-                        }
-
-                        CollectFormPairs(
-                            BodyFields.CombineName(options.NameSelector, prefix, entry.Key.ToString() ?? string.Empty),
-                            entry.Value,
-                            pairs,
-                            options,
-                            ref path,
-                            memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(dictionary);
-                }
-
-                return;
-            }
-
-            // 只实现 IDictionary<string,T> 的自定义字典。
-            case IEnumerable map when QueryMap.CanEnumerate(map):
-            {
-                path.Enter(map);
-                try
-                {
-                    foreach (var entry in QueryMap.Enumerate(map))
-                    {
-                        CollectFormPairs(
-                            BodyFields.CombineName(options.NameSelector, prefix, entry.Key),
-                            entry.Value,
-                            pairs,
-                            options,
-                            ref path,
-                            memberFormat);
-                    }
-                }
-                finally
-                {
-                    path.Exit(map);
-                }
-
-                return;
+                default:
+                    return false;
             }
         }
 
-        var type = value.GetType();
-        if (ScalarTypes.IsScalarType(type))
-        {
-            AddPair(prefix, ValueText.Format(value, ValueTextChannel.Form, memberFormat, options.Formatter)!, pairs, options.Encoding);
-            return;
-        }
+        /// <summary>叶子：文本化后按表单规则转义并登记；根标量没有键名，忽略。</summary>
+        public void WriteLeaf(string? name, object value, in FlattenEntry entry)
+            => AddPair(name, ValueText.Format(value, ValueTextChannel.Form, entry.Format, _options.Formatter)!, _pairs, _options.Encoding);
 
-        if (value is IEnumerable enumerable)
+        /// <summary>表单逐元素展开，元素名走方括号规则。</summary>
+        public ObjectGraphElements HandleEnumerable(string? prefix, IEnumerable values, in FlattenEntry entry, out List<object?>? replacement)
         {
-            path.Enter(value);
-            try
-            {
-                var index = 0;
-                foreach (var item in enumerable)
-                {
-                    // 根数组没有键名，用下标；嵌套数组沿用 a[]。
-                    var name = prefix is null ? "[" + index + "]" : prefix + "[]";
-                    CollectFormPairs(name, item, pairs, options, ref path, memberFormat);
-                    index++;
-                }
-            }
-            finally
-            {
-                path.Exit(value);
-            }
-
-            return;
-        }
-
-        path.Enter(value);
-        try
-        {
-            var shape = ShapeCache.Get(type, prefix);
-            foreach (var member in shape.Members)
-            {
-                if (member.Ignored)
-                {
-                    continue;
-                }
-
-                CollectFormPairs(
-                    BodyFields.CombineName(options.NameSelector, prefix, member.FieldName),
-                    member.GetValue(value),
-                    pairs,
-                    options,
-                    ref path,
-                    member.Format);
-            }
-        }
-        finally
-        {
-            path.Exit(value);
+            replacement = null;
+            return ObjectGraphElements.Elements;
         }
     }
 

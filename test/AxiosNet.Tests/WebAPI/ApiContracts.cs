@@ -227,4 +227,13 @@ public interface IBodylessMethodApi
     // 按键名聚合的未标注参数：同样是「方法自己声明了正文」。
     [Head("head/named")]
     Task<AxiosResponse<Person>> HeadNamedBodyAsync(Person payload);
+
+    // multipart 方法在 HEAD / OPTIONS 下全部部件为 null 时没有可发内容：同样不继承实例默认的正文。
+    [Head("head/multipart")]
+    [Multipart]
+    Task<AxiosResponse<Person>> HeadMultipartAsync([Part] string? note = null);
+
+    [Options("options/multipart")]
+    [Multipart]
+    Task<AxiosResponse<Person>> OptionsMultipartAsync([Part] string? note = null);
 }

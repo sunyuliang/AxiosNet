@@ -107,6 +107,36 @@ internal sealed class RequestModelMetadata
     /// <summary>测试钩子：清空全部缓存。</summary>
     internal static void InvalidateAll() => Cache.Clear();
 
+    /// <summary>按请求模型的声明拼出这次请求的配置：路由、静态头、绑定参数与编码声明都在这条路径上落地。</summary>
+    /// <param name="axios">底层客户端（取实例默认值与格式化钩子）。</param>
+    /// <param name="request">请求模型实例。</param>
+    /// <param name="configure">调用方在 <see cref="IApiRequestConfigurable.Configure"/> 之后调用的微调钩子；<c>null</c> 表示没有。</param>
+    /// <param name="cancellationToken">外部取消令牌（仅可取消时写入）。</param>
+    internal AxiosConfig BuildConfig(
+        AxiosClient axios,
+        object request,
+        Action<AxiosConfig>? configure,
+        CancellationToken cancellationToken)
+        => DeclarativeConfigAssembler.Build(
+            axios,
+            Method,
+            request.GetType().Name,
+            request,
+            _plan,
+            _pathTemplate,
+            IsMultipart,
+            PartBindings,
+            ContentType,
+            QueryCollectionFormat,
+            cancellationToken,
+            FailureMapper,
+            (Request: request, Configure: configure),
+            static (state, config) =>
+            {
+                (state.Request as IApiRequestConfigurable)?.Configure(config);
+                state.Configure?.Invoke(config);
+            });
+
     /// <summary>把路径模板里的 <c>{name}</c> 替换成属性值（URL 转义），返回最终请求 URL。</summary>
     public string ResolveUrl(object request, Func<object?, ValueTextChannel, string?>? formatter)
         => _plan.ResolveUrl(_pathTemplate, request, formatter);
