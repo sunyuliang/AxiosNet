@@ -66,6 +66,30 @@ public sealed class CacheConditionalTests
         Assert.NotNull(second.Request);
     }
 
+    /// <summary>304 路径同样走 validateStatus：委托抛错按统一错误模型归一，不把裸异常交给调用方。</summary>
+    [Fact]
+    public async Task NotModified_WithThrowingValidateStatus_IsNormalizedToAxiosException()
+    {
+        await using var server = TestHttpServer.Start(request =>
+            request.Headers.TryGetValue("If-None-Match", out var etag) && etag == "\"v1\""
+                ? new TestResponse(304, Headers: Headers(("ETag", "\"v1\"")))
+                : TestJson.Response(new Person("ada", 36), headers: Headers(("ETag", "\"v1\""))));
+
+        using var client = new AxiosClient(new AxiosConfig
+        {
+            Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
+        });
+
+        await client.GetAsync<Person>(server.Url + "x");
+        await Task.Delay(150);
+
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url + "x", c =>
+            c.ValidateStatus = _ => throw new InvalidOperationException("validate boom")));
+
+        Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
+        Assert.IsType<InvalidOperationException>(ex.Cause);
+    }
+
     [Fact]
     public async Task LastModified_IsUsedWhenTheEntryHasNoETag()
     {

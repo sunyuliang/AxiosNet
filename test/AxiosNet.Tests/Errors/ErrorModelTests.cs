@@ -233,6 +233,24 @@ public sealed class ErrorModelTests
         Assert.Contains(nameof(AxiosConfig.ValidateStatus), ex.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>短路响应同样走 validateStatus：委托抛错按统一错误模型归一（与网络路径同口径）。</summary>
+    [Fact]
+    public async Task ValidateStatus_ThrowingDelegate_OnShortCircuit_IsNormalizedToAxiosException()
+    {
+        using var client = new AxiosClient();
+
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync("https://example.invalid/short", c =>
+        {
+            c.ShortCircuit = new AxiosShortCircuit { Status = 200, Body = Encoding.UTF8.GetBytes("{}") };
+            c.ValidateStatus = _ => throw new InvalidOperationException("validate boom");
+        }));
+
+        Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
+        Assert.NotNull(ex.Config);
+        Assert.IsType<InvalidOperationException>(ex.Cause);
+        Assert.Contains(nameof(AxiosConfig.ValidateStatus), ex.Message, StringComparison.Ordinal);
+    }
+
 // 池级错误也带 Config
 
     [Fact]

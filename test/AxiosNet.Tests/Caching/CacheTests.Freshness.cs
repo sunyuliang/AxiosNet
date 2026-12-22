@@ -232,6 +232,16 @@ public sealed partial class CacheTests
         Assert.Equal(new[] { "Accept-Language", "Accept-Encoding", "*" }, policy.Vary);
     }
 
+    [Fact]
+    public void VaryParser_DeduplicatesFieldNamesCaseInsensitively()
+    {
+        var policy = NewCache().CreateEntryPolicy(
+            HeaderLines(("Vary", new[] { "Accept-Encoding, accept-encoding", "Accept" })),
+            DateTimeOffset.UtcNow)!;
+
+        Assert.Equal(new[] { "Accept-Encoding", "Accept" }, policy.Vary);
+    }
+
     [Theory]
     [InlineData(CacheFreshnessMode.Server)]
     [InlineData(CacheFreshnessMode.Intersection)]

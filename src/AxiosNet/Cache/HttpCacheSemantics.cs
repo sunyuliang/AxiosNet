@@ -106,12 +106,19 @@ internal static class HttpCacheSemantics
         }
 
         List<string>? fields = null;
+        HashSet<string>? seen = null;
         foreach (var value in values)
         {
             foreach (var part in value.Split(','))
             {
                 var field = part.Trim();
-                if (field.Length > 0)
+                if (field.Length == 0)
+                {
+                    continue;
+                }
+
+                // 头字段名大小写不敏感：重复出现的字段名只保留首次出现。
+                if ((seen ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(field))
                 {
                     (fields ??= new List<string>()).Add(field);
                 }

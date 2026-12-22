@@ -377,22 +377,50 @@ public sealed class AxiosHeaders : IEnumerable<KeyValuePair<string, string>>
             return current;
         }
 
-        var next = new List<Entry>(current.Length + added);
-        next.AddRange(current);
+        // 先按最终长度的上界一次分配，再逐条就地应用；只有真删掉了条目才裁成精确长度。
+        var next = new Entry[current.Length + added];
+        Array.Copy(current, next, current.Length);
+        var count = current.Length;
 
         for (var i = 0; i < ops.Count; i++)
         {
             var (name, value) = ops[i];
+            var index = IndexOf(next.AsSpan(0, count), name);
             if (value is null)
             {
-                Remove(next, name);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                Array.Copy(next, index + 1, next, index, count - index - 1);
+                count--;
                 continue;
             }
 
-            Put(next, name, value);
+            if (index >= 0)
+            {
+                next[index] = new Entry(name, value);
+            }
+            else
+            {
+                next[count++] = new Entry(name, value);
+            }
         }
 
-        return next.Count == 0 ? Empty : next.ToArray();
+        if (count == 0)
+        {
+            return Empty;
+        }
+
+        if (count == next.Length)
+        {
+            return next;
+        }
+
+        var trimmed = new Entry[count];
+        Array.Copy(next, trimmed, count);
+        return trimmed;
     }
 
     /// <summary>当前版本是否已经等于「并入 <paramref name="incoming"/> 之后」的结果（用于免发布）。</summary>

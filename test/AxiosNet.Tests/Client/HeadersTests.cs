@@ -586,6 +586,31 @@ public sealed class HeadersTests
     }
 
     [Fact]
+    public void Set_Batch_DeleteMissingAndDeleteAll_AreNoOpsOrEmpty()
+    {
+        var headers = new AxiosHeaders();
+        headers.Set("X-A", "1");
+        headers.Set("X-B", "2");
+
+        // 删一个不存在的名字：一整批都不改变现有条目。
+        headers.Set(new[] { new KeyValuePair<string, string?>("X-Missing", (string?)null) });
+        Assert.Equal(2, headers.Count);
+
+        // 同值批量写入同样不产生新版本。
+        headers.Set(new[] { new KeyValuePair<string, string?>("X-A", "1") });
+        Assert.Equal("1", headers.Get("X-A"));
+
+        // 一次删光：发布空版本。
+        headers.Set(new[]
+        {
+            new KeyValuePair<string, string?>("X-A", (string?)null),
+            new KeyValuePair<string, string?>("X-B", (string?)null)
+        });
+        Assert.Equal(0, headers.Count);
+        Assert.False(headers.Has("X-A"));
+    }
+
+    [Fact]
     public void Set_Batch_RejectsControlCharactersInValue()
     {
         var headers = new AxiosHeaders();

@@ -371,16 +371,7 @@ public sealed partial class AxiosClient
             ctx.Config.Response = info;
 
             // 调用方的 validateStatus 委托属于请求管线：它抛的异常同样归一为 AxiosException，不漏裸异常。
-            bool statusAccepted;
-            try
-            {
-                statusAccepted = IsStatusAccepted(ctx.Config, (int)responseMessage.StatusCode);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException and not AxiosException)
-            {
-                throw AxiosException.CallbackFailed(
-                    ctx.Config, request, nameof(AxiosConfig.ValidateStatus), ex, CallbackStage.Response);
-            }
+            var statusAccepted = EvaluateStatusAccepted(ctx.Config, (int)responseMessage.StatusCode, request);
 
             var response = await ResponseReader.ReadAsync(
                     responseMessage,
@@ -421,6 +412,23 @@ public sealed partial class AxiosClient
     /// <param name="status">待判定的 HTTP 状态码。</param>
     internal static bool IsStatusAccepted(AxiosConfig config, int status)
         => (config.ValidateStatus ?? DefaultValidateStatus)(status);
+
+    /// <summary>判定状态码是否接受；<see cref="AxiosConfig.ValidateStatus"/> 回调抛出的异常归一为 <c>ERR_BAD_RESPONSE</c>（网络 / 短路 / 304 三条路径同口径）。</summary>
+    /// <param name="config">本次请求的生效配置。</param>
+    /// <param name="status">待判定的 HTTP 状态码。</param>
+    /// <param name="request">本次请求（错误上下文用）；短路路径没有请求消息时为 <c>null</c>。</param>
+    internal static bool EvaluateStatusAccepted(AxiosConfig config, int status, HttpRequestMessage? request)
+    {
+        try
+        {
+            return IsStatusAccepted(config, status);
+        }
+        catch (Exception ex) when (ex is not AxiosException and not OperationCanceledException)
+        {
+            throw AxiosException.CallbackFailed(
+                config, request, nameof(AxiosConfig.ValidateStatus), ex, CallbackStage.Response);
+        }
+    }
 
     /// <summary>默认接受 2xx。</summary>
     private static bool DefaultValidateStatus(int status) => status is >= 200 and < 300;

@@ -115,7 +115,7 @@ public sealed partial class AxiosClient
             throw AxiosException.Canceled(config, null);
         }
 
-        var statusAccepted = IsStatusAccepted(config, reply.Status);
+        var statusAccepted = EvaluateStatusAccepted(config, reply.Status, request: null);
 
         // 状态码不合法时按宽松口径解析。
         var response = ResponseReader.ReadShortCircuit(reply, config, dataType, target, lenient: !statusAccepted);

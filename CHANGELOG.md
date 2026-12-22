@@ -16,6 +16,12 @@
 - `AxiosContent.Register` 与 `Unregister` 并发时，注册计数可能短暂回到 0 而跳过 `Lookup` 的扫描，导致刚注册的序列化器被当成未注册；计数改为在入表前预增，消除该可见性窗口。
 - 拦截器快照缓存的数组与方向此前分开读写，`Snapshot()` / `SnapshotReversed()` 与 `Add` / `Eject` / `Clear` 并发时可能拿到方向相反的旧数组；快照数组与方向现在作为同一个不可变对象发布。
 - 声明式 `[Multipart]` 的 HEAD / OPTIONS 请求（请求模型与接口代理）在没有可发部件（全部部件为 `null`）时仍会继承实例默认的 `Defaults.Body`；现在与其它 HEAD / OPTIONS 声明同口径，不继承默认正文，方法自身有部件时照常发送。
+- `validateStatus` 委托抛出的异常在短路响应（含缓存命中）与缓存 304 复验两条路径此前漏出裸异常，未按统一错误模型归一；现在与网络路径同口径转为 `ERR_BAD_RESPONSE` 的 `AxiosException`（`Cause` 保留原异常）。
+- 缓存策略的 `Vary` 解析此前未按注释承诺去重：重复的字段名（含大小写不同的同名字段）原样留在 `AxiosCacheEntryPolicy.Vary` 中，现在只保留首次出现。
+
+### Changed
+
+- `AxiosHeaders` 批量 `Set(IEnumerable<KeyValuePair<string, string?>>)` 改为按最终长度上界一次分配数组后原地应用，去掉 `List` 缓冲 + `ToArray` 的双分配；只有批次真的删掉条目时才裁剪一次。
 
 ## [1.8.2] - 2026-12-01
 

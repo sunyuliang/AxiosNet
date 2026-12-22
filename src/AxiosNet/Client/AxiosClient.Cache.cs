@@ -463,7 +463,7 @@ public sealed partial class AxiosClient
         var config = ctx.Config;
         var merged = MergeNotModified(config.RevalidationEntry!, message);
 
-        var statusAccepted = IsStatusAccepted(config, merged.Status);
+        var statusAccepted = EvaluateStatusAccepted(config, merged.Status, request);
 
         var response = ResponseReader.ReadShortCircuit(merged, config, ctx.DataType, ctx.Target, lenient: !statusAccepted);
 
