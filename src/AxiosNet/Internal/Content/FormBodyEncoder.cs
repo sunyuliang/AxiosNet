@@ -86,6 +86,12 @@ internal static class FormBodyEncoder
             DisposeMembers(members);
             throw AxiosException.InvalidOption(ex.Message, config, ex);
         }
+        catch
+        {
+            // 取值 / 字段名 / 格式化回调抛出的其它异常：已装入成员里的流 / 文件内容同样回收后再上抛。
+            DisposeMembers(members);
+            throw;
+        }
         finally
         {
             path.Dispose();

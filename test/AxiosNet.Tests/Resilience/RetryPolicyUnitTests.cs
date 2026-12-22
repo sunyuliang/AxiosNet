@@ -195,6 +195,23 @@ public sealed class RetryPolicyUnitTests
     }
 
     [Fact]
+    public void ExponentialBackoff_HugeFactor_ClampsToMaxDelayInsteadOfOverflowing()
+    {
+        // 10^13 × 200ms 已超过 TimeSpan.FromMilliseconds 能表示的毫秒数上限：必须先在 double 域收敛到 MaxDelay。
+        var policy = new RetryPolicy(20, TimeSpan.FromMilliseconds(200))
+        {
+            BackoffFactor = 10d,
+            Jitter = false,
+            MaxDelay = TimeSpan.FromSeconds(30),
+            HonorRetryAfter = false
+        };
+
+        var delay = policy.GetDelay(new AxiosRetryContext(14, 20, new InvalidOperationException("boom")));
+
+        Assert.Equal(TimeSpan.FromSeconds(30), delay);
+    }
+
+    [Fact]
     public void Jitter_StaysWithinHalfToFullDelay()
     {
         var policy = new RetryPolicy(3, TimeSpan.FromMilliseconds(1000)) { Jitter = true, HonorRetryAfter = false };

@@ -64,6 +64,29 @@ public sealed class FormAndMultipartTests
     }
 
     [Fact]
+    public async Task UrlEncoded_FieldNameCallbackThrows_ReleasesTheStream()
+    {
+        await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient();
+
+        var stream = new DisposeTrackingStream(Encoding.UTF8.GetBytes("payload"));
+        var file = new FormFile("a.txt", stream);
+
+        // 字段名回调抛错会让展平提前中止：已装入的 FormFile 流同样必须按契约回收。
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.PostAsync(
+            server.Url + "u",
+            new Dictionary<string, object?> { ["a.txt"] = file },
+            c =>
+            {
+                c.ContentType = "application/x-www-form-urlencoded";
+                c.Serialization.FormFieldName = (_, _) => throw new InvalidOperationException("boom");
+            }));
+
+        Assert.Equal(AxiosException.ErrBadRequest, ex.Code);
+        Assert.True(stream.Disposed, "字段名回调抛错时，已取得的流必须被释放");
+    }
+
+    [Fact]
     public void FormFile_FromPath_InvalidFileName_DoesNotLeakFileHandle()
     {
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".txt");

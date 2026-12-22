@@ -159,13 +159,24 @@ public sealed class RetryPolicy : IAxiosRetryPolicy
             return Clamp(MaxDelay);
         }
 
-        if (Jitter && milliseconds > 0)
+        if (milliseconds <= 0)
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (Jitter)
         {
             // 50%–100% 抖动。
             milliseconds *= 0.5d + (PlatformCompat.NextJitter() * 0.5d);
         }
 
-        return Clamp(TimeSpan.FromMilliseconds(milliseconds));
+        // 在 double 域先与上限比较：退避极大时直接进 TimeSpan.FromMilliseconds 会抛 OverflowException。
+        if (MaxDelay <= TimeSpan.Zero || milliseconds >= MaxDelay.TotalMilliseconds)
+        {
+            return MaxDelay > TimeSpan.Zero ? MaxDelay : TimeSpan.Zero;
+        }
+
+        return TimeSpan.FromMilliseconds(milliseconds);
     }
 
     /// <summary>把等待时间收敛到 <c>[0, MaxDelay]</c>。</summary>

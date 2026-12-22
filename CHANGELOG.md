@@ -11,6 +11,10 @@
 ### Fixed
 
 - `[Format]` JSON 桥（`AxiosJsonFormat.ApplyTo`）在读取方向把转换失败统一包成 `JsonException`：目标类型既没有字符串转换器、`Convert.ChangeType` 也转不动时，此前会漏出裸 `InvalidCastException` / `FormatException`，按 `catch (JsonException)` 处理反序列化失败的调用方接不到。异常类型与同方法内「非字符串 token」的抛错一致，原始异常保留在 `InnerException`。
+- `RetryPolicy.GetDelay` 在退避数值极大（大 `BackoffFactor` 乘上较后尝试序号）时，此前先把毫秒数交给 `TimeSpan.FromMilliseconds` 再夹到 `MaxDelay`，超出 `TimeSpan` 可表示范围会抛裸 `OverflowException`；现在先在 double 域与 `MaxDelay` 比较，超限直接返回上限。
+- `application/x-www-form-urlencoded` 正文展平过程中字段名 / 值格式化回调或取值抛错时，此前只处理了环与文件部件两类已知失败，已装入的 `FormFile` / 流会泄漏；现在其余异常同样先回收成员里的流与文件内容再上抛。
+- `AxiosContent.Register` 与 `Unregister` 并发时，注册计数可能短暂回到 0 而跳过 `Lookup` 的扫描，导致刚注册的序列化器被当成未注册；计数改为在入表前预增，消除该可见性窗口。
+- 拦截器快照缓存的数组与方向此前分开读写，`Snapshot()` / `SnapshotReversed()` 与 `Add` / `Eject` / `Clear` 并发时可能拿到方向相反的旧数组；快照数组与方向现在作为同一个不可变对象发布。
 
 ## [1.8.2] - 2026-12-01
 

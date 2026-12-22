@@ -16,7 +16,10 @@ public static class AxiosContent
     // 媒体类型 → 序列化器（进程级）。
     private static readonly ConcurrentDictionary<string, IContentSerializer> Registry = new(StringComparer.Ordinal);
 
-    /// <summary>注册表条目数，只用于 <see cref="Lookup"/> 的空表快路径判定。</summary>
+    /// <summary>注册 / 取消注册的写锁：让条目表与条目计数按「计数先增、后删先减」的顺序更新。</summary>
+    private static readonly object RegistryGate = new();
+
+    /// <summary>注册表条目数：始终不小于表内实际条目数（写路径只在增删期间短暂多计），为 0 时可跳过扫描。</summary>
     private static int _registeredCount;
 
     // 进程级兜底序列化器；null = 未注入。
@@ -41,14 +44,19 @@ public static class AxiosContent
         var key = MediaTypes.Normalize(mediaType)
             ?? throw new ArgumentException("媒体类型不能为空。", nameof(mediaType));
 
-        if (!Registry.TryAdd(key, serializer))
+        // 写路径串行化；计数先于入表增加，读侧看到 0 时表内一定为空。
+        lock (RegistryGate)
         {
-            // 重复注册以最后一次为准。
-            Registry[key] = serializer;
-            return;
-        }
+            if (Registry.ContainsKey(key))
+            {
+                // 重复注册以最后一次为准：替换不增加条目数。
+                Registry[key] = serializer;
+                return;
+            }
 
-        Interlocked.Increment(ref _registeredCount);
+            Interlocked.Increment(ref _registeredCount);
+            Registry[key] = serializer;
+        }
     }
 
     /// <summary>取消某个媒体类型的注册（回到「未注册」，即回落内置 JSON）。</summary>
@@ -56,13 +64,22 @@ public static class AxiosContent
     public static bool Unregister(string mediaType)
     {
         var key = MediaTypes.Normalize(mediaType);
-        if (key is null || !Registry.TryRemove(key, out _))
+        if (key is null)
         {
             return false;
         }
 
-        Interlocked.Decrement(ref _registeredCount);
-        return true;
+        // 与 Register 同一把锁：先摘条目、再减计数，期间计数只会多不会少。
+        lock (RegistryGate)
+        {
+            if (!Registry.TryRemove(key, out _))
+            {
+                return false;
+            }
+
+            Interlocked.Decrement(ref _registeredCount);
+            return true;
+        }
     }
 
     /// <summary>取本次请求实际生效的序列化器：实例注册表（类型优先、默认项次之）→ 进程默认 → 内置 JSON。</summary>

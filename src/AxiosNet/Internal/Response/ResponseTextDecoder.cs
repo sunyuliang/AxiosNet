@@ -88,6 +88,11 @@ internal static class ResponseTextDecoder
     /// <summary>解析 charset 名对应的编码；空白、未知或平台不支持的 charset 返回 <c>null</c>（交给 BOM / UTF-8 兜底）。</summary>
     internal static Encoding? ResolveFromCharset(string? charSet) => EncodingResolver.TryResolve(charSet);
 
+    /// <summary>UTF-32 大小端编码的单例（BOM 判定用，避免每次响应都新建实例并写入前导码缓存）。</summary>
+    private static readonly Encoding Utf32LittleEndian = new UTF32Encoding(bigEndian: false, byteOrderMark: true);
+
+    private static readonly Encoding Utf32BigEndian = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+
     /// <summary>按 BOM 识别编码：UTF-8 / UTF-32（BE、LE）/ UTF-16（BE、LE）；无 BOM 返回 <c>null</c>。</summary>
     internal static Encoding? DetectFromBom(ReadOnlySpan<byte> bytes)
     {
@@ -100,13 +105,13 @@ internal static class ResponseTextDecoder
         if (bytes.Length >= 4
             && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
         {
-            return new UTF32Encoding(bigEndian: false, byteOrderMark: true);
+            return Utf32LittleEndian;
         }
 
         if (bytes.Length >= 4
             && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
         {
-            return new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+            return Utf32BigEndian;
         }
 
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
