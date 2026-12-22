@@ -305,19 +305,41 @@ public sealed class HttpConnectionPool : IDisposable
         {
             var cookies = GetCookies(profile);
 
-            // 建 Handler 可能较慢，放在锁外；发布前在锁内复核容器没被换掉。
+            // 建 Handler 可能较慢，放在锁外；发布前在锁内复核容器没被换掉、池也还没关闭。
             var candidate = new PooledEndpoint(this, origin, _options, transport, cookies);
             PooledEndpoint published;
+            var rejected = false;
+            var stale = false;
 
             lock (_cookieSync)
             {
-                if (!ReferenceEquals(cookies, GetCookies(profile)))
+                if (Volatile.Read(ref _disposed) == 1)
                 {
-                    candidate.Dispose();
-                    continue;
+                    rejected = true;
+                    published = candidate;
                 }
+                else if (!ReferenceEquals(cookies, GetCookies(profile)))
+                {
+                    stale = true;
+                    published = candidate;
+                }
+                else
+                {
+                    published = _endpoints.GetOrAdd(origin, candidate);
+                }
+            }
 
-                published = _endpoints.GetOrAdd(origin, candidate);
+            if (rejected)
+            {
+                // 锁外释放 Handler，再按池已关闭报错。
+                candidate.Dispose();
+                throw new ObjectDisposedException(nameof(HttpConnectionPool));
+            }
+
+            if (stale)
+            {
+                candidate.Dispose();
+                continue;
             }
 
             if (!ReferenceEquals(candidate, published))
@@ -618,21 +640,26 @@ public sealed class HttpConnectionPool : IDisposable
         _evictionTimer?.Dispose();
 
         List<PooledEndpoint>? pending = null;
-        foreach (var pair in _endpoints)
+
+        // 与 EnsureEndpoint 的「锁内复核 _disposed 后发布」互斥：关闭遍历期间不会再有新节点发布进字典。
+        lock (_cookieSync)
         {
-            var endpoint = pair.Value;
-            lock (endpoint.SyncRoot)
+            foreach (var pair in _endpoints)
             {
-                // 锁内只做判定与摘除，释放放到锁外。
-                if (endpoint.ActiveLeases == 0
-                    && _endpoints.TryRemove(pair)
-                    && endpoint.MarkDisposed())
+                var endpoint = pair.Value;
+                lock (endpoint.SyncRoot)
                 {
-                    (pending ??= new List<PooledEndpoint>(1)).Add(endpoint);
-                }
-                else
-                {
-                    endpoint.DisposeWhenIdle = true;
+                    // 锁内只做判定与摘除，释放放到锁外。
+                    if (endpoint.ActiveLeases == 0
+                        && _endpoints.TryRemove(pair)
+                        && endpoint.MarkDisposed())
+                    {
+                        (pending ??= new List<PooledEndpoint>(1)).Add(endpoint);
+                    }
+                    else
+                    {
+                        endpoint.DisposeWhenIdle = true;
+                    }
                 }
             }
         }

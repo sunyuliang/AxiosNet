@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using AxiosNet.Cache;
 using AxiosNet.Metadata;
 using AxiosNet.Serialization;
@@ -600,7 +602,7 @@ public sealed partial class AxiosConfig
     }
 
     /// <summary>把 <see cref="Params"/> / <see cref="Body"/> 里调用方持有的可变字典复制一份，其余类型（匿名对象 / 集合 / 流 / 字符串）原样共享。</summary>
-    /// <remarks>字符串键字典按原类型 + 原 comparer 复制；其余 <see cref="IDictionary{TKey,TValue}"/> 退化成 <see cref="Dictionary{TKey,TValue}"/>。</remarks>
+    /// <remarks>常见字符串键字典按原类型 + 原 comparer 复制；OrderedDictionary 保持类型与顺序；Hashtable 等 ICloneable 字典按原类型克隆；其余字典退化成按字符串键的 Dictionary&lt;string, object?&gt;。</remarks>
     internal static object? IsolateMutableContainer(object? value)
     {
         // 必须在 switch 之前挡掉：null 落到 `_ => value` 分支会被当容器共享。
@@ -630,8 +632,47 @@ public sealed partial class AxiosConfig
             // 其余 IDictionary 实现退化成 Dictionary。
             IDictionary<string, object?> dictionary => new Dictionary<string, object?>(dictionary),
             IDictionary<string, string> dictionary => new Dictionary<string, string>(dictionary),
+
+            // 常见有序字典保留类型与顺序。
+            OrderedDictionary dictionary => CopyOrderedDictionary(dictionary),
+
+            // 其它泛型 / 非泛型字典（Hashtable、Dictionary<TKey, TValue> 等）同样是可变容器。
+            IDictionary dictionary => IsolateDictionary(dictionary),
             _ => value
         };
+    }
+
+    /// <summary>复制 <see cref="OrderedDictionary"/>：保留插入顺序。</summary>
+    private static OrderedDictionary CopyOrderedDictionary(OrderedDictionary source)
+    {
+        var copy = new OrderedDictionary(source.Count);
+        foreach (DictionaryEntry entry in source)
+        {
+            copy.Add(entry.Key, entry.Value);
+        }
+
+        return copy;
+    }
+
+    /// <summary>隔离非泛型 <see cref="IDictionary"/>：实现 <see cref="ICloneable"/> 的按原类型浅拷贝，其余退化成按字符串键的对象字典。</summary>
+    private static object IsolateDictionary(IDictionary dictionary)
+    {
+        if (dictionary is ICloneable cloneable && cloneable.Clone() is IDictionary copy)
+        {
+            return copy;
+        }
+
+        var fallback = new Dictionary<string, object?>(dictionary.Count, StringComparer.Ordinal);
+        foreach (DictionaryEntry entry in dictionary)
+        {
+            if (entry.Key is not null)
+            {
+                // 与对象图展平一致：非泛型字典的键按 ToString 转成字符串。
+                fallback[entry.Key.ToString() ?? string.Empty] = entry.Value;
+            }
+        }
+
+        return fallback;
     }
 
     /// <summary>写引用型懒状态：赋 <c>null</c> 时只清旧值，不创建 holder。</summary>

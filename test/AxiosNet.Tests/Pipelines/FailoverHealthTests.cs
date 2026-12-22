@@ -44,6 +44,22 @@ public class FailoverHealthTests
     }
 
     [Fact]
+    public void RecordFailure_ExtremeCooldown_SaturatesInsteadOfOverflowing()
+    {
+        var now = TimeSpan.FromDays(1).Ticks;
+        var health = new FailoverHealth(() => now);
+
+        health.RecordFailure("primary", failureThreshold: 1, TimeSpan.MaxValue, TimeSpan.MaxValue);
+
+        // 冷却到期时刻饱和到 long.MaxValue，不会因加法回绕成负数而被判成立即可用。
+        now = long.MaxValue - 1;
+        Assert.False(health.IsAvailable("primary"));
+
+        now = long.MaxValue;
+        Assert.True(health.IsAvailable("primary"));
+    }
+
+    [Fact]
     public void RecordFailure_DoublesTheCooldownUpToTheCap()
     {
         long now = 0;

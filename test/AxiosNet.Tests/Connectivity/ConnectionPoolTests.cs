@@ -320,6 +320,27 @@ public sealed class ConnectionPoolTests
     }
 
     [Fact]
+    public async Task DeclaredLengthProbe_ThrowsInvalidData_IsWrappedAsBadResponse()
+    {
+        var payload = Encoding.UTF8.GetBytes("{\"ok\":true}");
+        using var pool = new HttpConnectionPool(new ConnectionPoolOptions
+        {
+            HandlerFactory = _ => new ProbeThrowingHandler(payload),
+            EvictionInterval = TimeSpan.Zero,
+            IdleHandlerLifetime = TimeSpan.Zero
+        });
+        using var client = new AxiosClient(pool: pool);
+
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<JsonElement>("http://127.0.0.1:9555/x"));
+
+        // 声明长度已读满后的探测读抛出解压损坏，与普通读取路径同口径归 ERR_BAD_RESPONSE。
+        Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
+        Assert.IsType<InvalidDataException>(ex.Cause);
+        Assert.Equal(200, ex.Status);
+        Assert.NotNull(ex.Response);
+    }
+
+    [Fact]
     public void Decompression_UnknownAlgorithm_FailsAtConstruction()
     {
         var ex = Assert.Throws<AxiosException>(() =>
@@ -1328,6 +1349,36 @@ public sealed class ConnectionPoolTests
     }
 
     [Fact]
+    public async Task Prewarm_RacingWithDispose_DoesNotPublishEndpoint()
+    {
+        var ledger = new HandlerLedger();
+        using var factoryEntered = new ManualResetEventSlim(false);
+        using var releaseFactory = new ManualResetEventSlim(false);
+        var pool = new HttpConnectionPool(new ConnectionPoolOptions
+        {
+            HandlerFactory = _ =>
+            {
+                factoryEntered.Set();
+                releaseFactory.Wait(TimeSpan.FromSeconds(10));
+                return ledger.Create();
+            },
+            EvictionInterval = TimeSpan.Zero,
+            IdleHandlerLifetime = TimeSpan.Zero
+        });
+
+        var prewarm = Task.Run(() => pool.Prewarm(new Uri("http://127.0.0.1:9555/x")));
+        Assert.True(factoryEntered.Wait(TimeSpan.FromSeconds(10)), "Prewarm 没有进入 Handler 构造。");
+
+        // 候选节点还在锁外构造时池已关闭：发布必须被拒，节点不得留在字典里。
+        pool.Dispose();
+        releaseFactory.Set();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => prewarm);
+        Assert.Equal(0, pool.GetStatistics().EndpointCount);
+        Assert.Equal(ledger.Created, ledger.Disposed);
+    }
+
+    [Fact]
     public async Task PoolClearedDuringRequest_ThrowsAxiosException()
     {
         var gate = new TaskCompletionSource();
@@ -2069,6 +2120,107 @@ public sealed class ConnectionPoolTests
         var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync("http://units.test/x"));
 
         Assert.Equal(AxiosException.ErrCanceled, ex.Code);
+    }
+
+    /// <summary>响应正文声明为 <c>Content-Length</c> 字节，读满后下一次读取抛 <see cref="InvalidDataException"/>。</summary>
+    private sealed class ProbeThrowingStream : Stream
+    {
+        private readonly byte[] _data;
+        private int _position;
+
+        public ProbeThrowingStream(byte[] data) => _data = data;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => _data.Length;
+
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_position >= _data.Length)
+            {
+                throw new InvalidDataException("corrupt body during probe read");
+            }
+
+            var read = Math.Min(count, _data.Length - _position);
+            Buffer.BlockCopy(_data, _position, buffer, offset, read);
+            _position += read;
+            return read;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_position >= _data.Length)
+            {
+                throw new InvalidDataException("corrupt body during probe read");
+            }
+
+            var read = Math.Min(buffer.Length, _data.Length - _position);
+            _data.AsSpan(_position, read).CopyTo(buffer.Span);
+            _position += read;
+            return new ValueTask<int>(read);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => Task.FromResult(Read(buffer, offset, count));
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>直接交付自定义正文流的响应内容，读流不额外包装。</summary>
+    private sealed class ProbeContent : HttpContent
+    {
+        private readonly ProbeThrowingStream _stream;
+
+        public ProbeContent(byte[] payload)
+        {
+            _stream = new ProbeThrowingStream(payload);
+            Headers.ContentLength = payload.Length;
+            Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => throw new NotSupportedException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = Headers.ContentLength!.Value;
+            return true;
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(_stream);
+    }
+
+    /// <summary>固定返回自定义正文内容的 Handler。</summary>
+    private sealed class ProbeThrowingHandler : HttpMessageHandler
+    {
+        private readonly byte[] _payload;
+
+        public ProbeThrowingHandler(byte[] payload) => _payload = payload;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ProbeContent(_payload),
+                RequestMessage = request
+            });
     }
 
     /// <summary>固定抛指定异常的 Handler（模拟底层实现直接失败）。</summary>

@@ -97,7 +97,11 @@ internal sealed class FailoverHealth
             // 上限低于基础冷却时按基础冷却处理（FailoverSettings.MaxCooldown 的约定）。
             var cap = Math.Max(baseCooldown.Ticks, maxCooldown.Ticks);
             var capped = ticks >= cap ? cap : (long)ticks;
-            entry.CooldownUntil = _clock() + Math.Max(1L, capped);
+            var cooldown = Math.Max(1L, capped);
+            var now = _clock();
+
+            // 饱和加法：冷却时长极大时到期时刻停在 long.MaxValue，不回绕成负数导致冷却立即失效。
+            entry.CooldownUntil = now > long.MaxValue - cooldown ? long.MaxValue : now + cooldown;
         }
     }
 

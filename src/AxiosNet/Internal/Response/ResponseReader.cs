@@ -119,9 +119,9 @@ internal static class ResponseReader
                 // 已读满，探测失败不影响交付。
                 return buffer;
             }
-            catch (Exception ex) when (ex is not AxiosException and not OperationCanceledException)
+            catch (Exception ex) when (ex is not AxiosException and not OperationCanceledException and not InvalidDataException)
             {
-                // 归一到统一错误模型。
+                // 归一到统一错误模型；解压流损坏的 InvalidDataException 冒泡给外层转解压失败（与普通读取路径一致）。
                 throw AxiosException.Network(config, request, ex);
             }
 

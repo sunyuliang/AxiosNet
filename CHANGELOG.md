@@ -18,6 +18,10 @@
 - 声明式 `[Multipart]` 的 HEAD / OPTIONS 请求（请求模型与接口代理）在没有可发部件（全部部件为 `null`）时仍会继承实例默认的 `Defaults.Body`；现在与其它 HEAD / OPTIONS 声明同口径，不继承默认正文，方法自身有部件时照常发送。
 - `validateStatus` 委托抛出的异常在短路响应（含缓存命中）与缓存 304 复验两条路径此前漏出裸异常，未按统一错误模型归一；现在与网络路径同口径转为 `ERR_BAD_RESPONSE` 的 `AxiosException`（`Cause` 保留原异常）。
 - 缓存策略的 `Vary` 解析此前未按注释承诺去重：重复的字段名（含大小写不同的同名字段）原样留在 `AxiosCacheEntryPolicy.Vary` 中，现在只保留首次出现。
+- 备用端点冷却到期时刻此前直接做 `now + ticks` 加法：`Failover.Cooldown` / `MaxCooldown` 设成极大值（如 `TimeSpan.MaxValue`）时溢出为负数，端点进入冷却后立刻被判定可用；现在饱和到 `long.MaxValue`。
+- `AxiosConfig.Clone` 对 `Params` / `Body` 的可变字典隔离此前只覆盖少数固定字典类型，`Hashtable`、`OrderedDictionary`、`Dictionary<string, int>`、`Dictionary<int, string>` 等与调用方共享同一实例，请求在途改写会改掉本次查询串 / 请求体；现在 `OrderedDictionary` 保持类型与顺序、`Hashtable` 等 `ICloneable` 字典按原类型克隆，其余退化成按字符串键的 `Dictionary<string, object?>`。
+- 连接池 `Prewarm` 与 `Dispose` 并发时，候选节点可能在关闭遍历完成后仍被发布进字典（驱逐计时器已释放，节点泄漏）；现在发布前在锁内复核关闭标志，关闭后到达的候选节点立即释放并抛 `ObjectDisposedException`。
+- `ResponseReader` 在声明长度读满后的探测读把解压流的 `InvalidDataException` 归成 `ERR_NETWORK`，与普通读取路径解压失败报 `ERR_BAD_RESPONSE` 不一致；现在让该异常冒泡由外层统一归口。
 
 ### Changed
 

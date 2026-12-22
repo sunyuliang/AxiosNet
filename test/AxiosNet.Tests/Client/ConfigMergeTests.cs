@@ -3,7 +3,9 @@ using AxiosNet.Cache;
 using AxiosNet.Pooling;
 using AxiosNet.Serialization;
 using AxiosNet.Tests.Infrastructure;
+using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
@@ -762,6 +764,94 @@ public sealed class ConfigMergeTests
 
         Assert.Single(server.Received);
         Assert.Equal("{\"v\":\"orig\"}", Encoding.UTF8.GetString(server.Received[0].Body));
+    }
+
+    [Fact]
+    public void Clone_IsolatesOtherDictionaryFamilies()
+    {
+        var hashtable = new Hashtable { ["k"] = 1 };
+        var ordered = new OrderedDictionary { ["k"] = 1 };
+        var typed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Key"] = 1 };
+        var nonStringKey = new Dictionary<int, string> { [1] = "one" };
+
+        var clone = new AxiosConfig { Params = hashtable, Body = typed }.Clone();
+
+        var clonedHash = Assert.IsType<Hashtable>(clone.Params);
+        Assert.NotSame(hashtable, clonedHash);
+        clonedHash["k"] = 2;
+        Assert.Equal(1, hashtable["k"]);
+
+        var clonedTyped = Assert.IsAssignableFrom<IDictionary>(clone.Body);
+        Assert.NotSame(typed, clonedTyped);
+        Assert.Equal(1, clonedTyped["Key"]);
+        clonedTyped["Key"] = 2;
+        Assert.Equal(1, typed["Key"]);
+
+        var clonedOrdered = Assert.IsType<OrderedDictionary>(new AxiosConfig { Params = ordered }.Clone().Params);
+        Assert.NotSame(ordered, clonedOrdered);
+
+        var clonedIntKey = Assert.IsAssignableFrom<IDictionary>(new AxiosConfig { Body = nonStringKey }.Clone().Body);
+        Assert.NotSame(nonStringKey, clonedIntKey);
+        Assert.Equal("one", clonedIntKey["1"]);
+        clonedIntKey["1"] = "mutated";
+        Assert.Equal("one", nonStringKey[1]);
+    }
+
+    [Fact]
+    public async Task PerRequestParams_OtherDictionaryFamilies_AreSnapshotted()
+    {
+        await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
+
+        await AssertQuerySnapshotAsync(server, new Hashtable { ["p"] = "one" },
+            query => ((Hashtable)query)["p"] = "TWO-MUTATED", "p=one");
+        await AssertQuerySnapshotAsync(server, new OrderedDictionary { ["p"] = "one" },
+            query => ((OrderedDictionary)query)["p"] = "TWO-MUTATED", "p=one");
+        await AssertQuerySnapshotAsync(server, new Dictionary<string, int> { ["p"] = 1 },
+            query => ((Dictionary<string, int>)query)["p"] = 99, "p=1");
+    }
+
+    [Fact]
+    public async Task PerRequestBody_TypedDictionary_IsSnapshotted()
+    {
+        await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
+        using var client = new AxiosClient();
+
+        var body = new Dictionary<string, int> { ["v"] = 1 };
+
+        // 拦截器在正文编码之前跑：改写调用方的强类型字典不能影响本次请求体。
+        client.Interceptors.Request.Use(c =>
+        {
+            body["v"] = 2;
+            return Task.FromResult(c);
+        });
+
+        await client.RequestAsync(new AxiosConfig
+        {
+            Url = server.Url + "x",
+            Method = HttpMethod.Post,
+            Body = body
+        });
+
+        Assert.Single(server.Received);
+        Assert.Equal("{\"v\":1}", Encoding.UTF8.GetString(server.Received[0].Body));
+    }
+
+    private static async Task AssertQuerySnapshotAsync(
+        TestHttpServer server,
+        object query,
+        Action<object> mutate,
+        string expectedQuery)
+    {
+        using var client = new AxiosClient();
+        client.Interceptors.Request.Use(c =>
+        {
+            mutate(query);
+            return Task.FromResult(c);
+        });
+
+        await client.GetAsync(server.Url + "x", new AxiosConfig { Params = query });
+
+        Assert.Equal(expectedQuery, server.Received[^1].Query);
     }
 
     [Fact]
