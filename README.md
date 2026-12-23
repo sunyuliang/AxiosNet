@@ -61,8 +61,6 @@ dotnet tool install -g AxiosNet.Cli               # 可选：从 OpenAPI 生成�
 
 **运行时基线**：现代资产覆盖 .NET 6 及以上；兼容资产覆盖 .NET Framework 4.7.2+、.NET Core 2.0+（含 3.1）与 .NET 5。NuGet 自动选资产，无需配置。.NET Core 1.0 / 1.1 只支持到 `netstandard1.6`，不在支持范围内；能力边界见 [.NET Standard 2.0 兼容资产](#net-standard-20-兼容资产)。
 
-**从 1.x 升级**：字段改名与行为收紧见 [1.5 破坏性变更](docs/breaking-changes-1.5.md)；声明式返回形态、读动词的查询参数见 [1.8 破坏性变更](docs/breaking-changes-1.8.md)；泛型快捷方法默认只交付正文见 [1.9 破坏性变更](docs/breaking-changes-1.9.md)。
-
 ## 快速上手
 
 原生一行代码直接调用：

@@ -61,8 +61,6 @@ Referencing the source tree: `dotnet add your-app.csproj reference src/AxiosNet/
 
 **Runtime baseline**: the modern assets cover .NET 6 and later; the compatibility asset covers .NET Framework 4.7.2+, .NET Core 2.0+ (including 3.1) and .NET 5. NuGet picks the asset automatically. .NET Core 1.0 / 1.1 only supports up to `netstandard1.6` and is out of scope; see [.NET Standard 2.0 compatibility asset](#net-standard-20-compatibility-asset) for the capability boundaries.
 
-**Upgrading from 1.x**: see [breaking changes in 1.5](docs/breaking-changes-1.5.en.md) for renames and tightened behavior; [breaking changes in 1.8](docs/breaking-changes-1.8.en.md) covers the declarative return shape and query parameters on read verbs; [breaking changes in 1.9](docs/breaking-changes-1.9.en.md) covers the body-only default of generic shortcut methods.
-
 ## Quick start
 
 Direct one-line calls:
