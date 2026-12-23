@@ -1092,7 +1092,7 @@ public sealed class InterfaceGeneratorTests
         public interface IGenericMethodApi
         {
             [Get("generic")]
-            Task<T> GetAsync<T>();
+            Task<T> GetFullAsync<T>();
         }
 
         public interface IRefParameterApi

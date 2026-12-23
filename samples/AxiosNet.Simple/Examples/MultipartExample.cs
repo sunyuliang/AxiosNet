@@ -21,7 +21,7 @@ public sealed class MultipartExample : IExample
 
         try
         {
-            var response = await Axios.PostAsync<JsonElement>(
+            var response = await Axios.PostFullAsync<JsonElement>(
                 context.BaseUrl + "upload",
                 new
                 {

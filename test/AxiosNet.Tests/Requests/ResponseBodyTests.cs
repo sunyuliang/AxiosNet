@@ -40,7 +40,7 @@ public sealed class ResponseBodyTests
         // 按声明长度读满后的探测读抛出非 IO 异常：不能当作「正文已结束」静默截断。
         using var client = new AxiosClient(handler: new ProbeThrowingHandler(), disposeHandler: false);
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>("http://localhost/probe"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>("http://localhost/probe"));
 
         Assert.Equal(AxiosException.ErrNetwork, ex.Code);
     }
@@ -55,7 +55,7 @@ public sealed class ResponseBodyTests
             new TestResponse(Body: payload, ContentType: "application/octet-stream"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<byte[]>(server.Url + "small", c => c.Limits.MaxResponseBytes = limit);
+        var response = await client.GetFullAsync<byte[]>(server.Url + "small", c => c.Limits.MaxResponseBytes = limit);
 
         Assert.Equal(payload, response.Data);
     }
@@ -71,7 +71,7 @@ public sealed class ResponseBodyTests
         using var client = new AxiosClient();
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<byte[]>(server.Url + "big", c => c.Limits.MaxResponseBytes = limit));
+            client.GetFullAsync<byte[]>(server.Url + "big", c => c.Limits.MaxResponseBytes = limit));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("MaxResponseBytes", ex.Message);
@@ -93,7 +93,7 @@ public sealed class ResponseBodyTests
         // 注入 Handler：声明值偏大而正文只有 10 字节（走网络时 BCL 会按声明截断，掩盖被测的判定）。
         using var client = new AxiosClient(handler: new BodyHandler(Encoding.ASCII.GetBytes("0123456789"), declaredLength: 100));
 
-        var response = await client.GetAsync<string>(BlobUrl, c => c.Limits.MaxResponseBytes = 50);
+        var response = await client.GetFullAsync<string>(BlobUrl, c => c.Limits.MaxResponseBytes = 50);
 
         Assert.Equal("0123456789", response.Data);
     }
@@ -105,7 +105,7 @@ public sealed class ResponseBodyTests
         using var client = new AxiosClient(handler: new BodyHandler(Encoding.ASCII.GetBytes("0123456789"), declaredLength: 100));
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<string>(BlobUrl, c => c.Limits.MaxResponseBytes = 8));
+            client.GetFullAsync<string>(BlobUrl, c => c.Limits.MaxResponseBytes = 8));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("got 10 bytes", ex.Message, StringComparison.Ordinal);
@@ -121,7 +121,7 @@ public sealed class ResponseBodyTests
         using var client = new AxiosClient();
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<Stream>(server.Url + "big", c => c.Limits.MaxResponseBytes = 1024));
+            client.GetFullAsync<Stream>(server.Url + "big", c => c.Limits.MaxResponseBytes = 1024));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("MaxResponseBytes", ex.Message);
@@ -140,7 +140,7 @@ public sealed class ResponseBodyTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 1024);
+        var response = await client.GetFullAsync<Stream>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 1024);
         await using var stream = response.Data!;
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() => stream.CopyToAsync(Stream.Null));
@@ -158,7 +158,7 @@ public sealed class ResponseBodyTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 1024));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 1024));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
 
@@ -177,7 +177,7 @@ public sealed class ResponseBodyTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 4);
+        var response = await client.GetFullAsync<Stream>(server.Url + "chunked", c => c.Limits.MaxResponseBytes = 4);
         await using var stream = response.Data!;
 
         // ReadByte 不覆写，靠基类换算成 Read(byte[],int,int)：必须落到同一条计数路径上
@@ -226,7 +226,7 @@ public sealed class ResponseBodyTests
         var payload = Payload(200_000, seed: 3);
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: 1024));
 
-        var response = await client.GetAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
+        var response = await client.GetFullAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
 
         // 缺陷版本只交回 1024 字节：读到声明值就 return，后面的数据被静默丢弃。
         Assert.Equal(payload.Length, response.Data!.Length);
@@ -241,7 +241,7 @@ public sealed class ResponseBodyTests
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: 1024));
 
         // 上限判的是真实字节数：声明 1 KB 不等于正文 1 KB。
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(
             BlobUrl,
             c =>
             {
@@ -260,7 +260,7 @@ public sealed class ResponseBodyTests
         var payload = Encoding.UTF8.GetBytes(text);
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: payload.Length / 2));
 
-        var response = await client.GetAsync<string>(BlobUrl, c => c.ResponseType = ResponseType.Text);
+        var response = await client.GetFullAsync<string>(BlobUrl, c => c.ResponseType = ResponseType.Text);
 
         Assert.Equal(text, response.Data);
     }
@@ -276,7 +276,7 @@ public sealed class ResponseBodyTests
         var payload = Encoding.UTF8.GetBytes("HELLOWORLD");
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: 5));
 
-        var response = await client.GetAsync<string>(BlobUrl);
+        var response = await client.GetFullAsync<string>(BlobUrl);
 
         Assert.Equal("HELLOWORLD", response.Data);
     }
@@ -288,7 +288,7 @@ public sealed class ResponseBodyTests
         var payload = Encoding.UTF8.GetBytes("HELLOWORLD");
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: 5));
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(
             BlobUrl,
             c =>
             {
@@ -308,7 +308,7 @@ public sealed class ResponseBodyTests
         var payload = Payload(64 * 1024, seed: 7);
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: payload.Length, breakAfterBody: true));
 
-        var response = await client.GetAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
+        var response = await client.GetFullAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
 
         Assert.Equal(payload, response.Data);
     }
@@ -321,7 +321,7 @@ public sealed class ResponseBodyTests
         using var cts = new CancellationTokenSource();
         using var client = new AxiosClient(handler: new CancelOnProbeHandler(payload, cts));
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(
             BlobUrl,
             c => c.ResponseType = ResponseType.ArrayBuffer,
             cts.Token));
@@ -338,7 +338,7 @@ public sealed class ResponseBodyTests
         var payload = Payload(300 * 1024, seed: 6);
         using var client = new AxiosClient(handler: new BodyHandler(payload, declaredLength: null, chunk: 16 * 1024));
 
-        var response = await client.GetAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
+        var response = await client.GetFullAsync<byte[]>(BlobUrl, c => c.ResponseType = ResponseType.ArrayBuffer);
 
         Assert.Equal(payload.Length, response.Data!.Length);
         Assert.Equal(payload, response.Data);

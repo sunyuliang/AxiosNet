@@ -38,17 +38,17 @@ public sealed class NewtonsoftJsonExample : IExample
         var newtonsoftBody = await newtonsoft.PostAsync<string>("echo", profile, c => c.ResponseType = ResponseType.Text);
         var systemTextJsonBody = await Axios.PostAsync<string>(context.BaseUrl + "echo", profile, c => c.ResponseType = ResponseType.Text);
 
-        Console.WriteLine($"  Newtonsoft 请求体     : {newtonsoftBody.Data}");
-        Console.WriteLine($"  System.Text.Json 请求体: {systemTextJsonBody.Data}");
+        Console.WriteLine($"  Newtonsoft 请求体     : {newtonsoftBody}");
+        Console.WriteLine($"  System.Text.Json 请求体: {systemTextJsonBody}");
 
-        // 2) 响应方向：PascalCase 契约反序列化为强类型
+        // 2) 响应方向：PascalCase 契约反序列化为强类型（泛型重载默认只交付正文）
         var typed = await newtonsoft.GetAsync<ProfileDto>("users/1/pascal");
         Console.WriteLine(
-            $"  强类型响应: UserName={typed.Data!.UserName}, Age={typed.Data.Age}, "
-            + $"City={typed.Data.Address?.City}, Roles={string.Join("/", typed.Data.Roles ?? [])}");
+            $"  强类型响应: UserName={typed.UserName}, Age={typed.Age}, "
+            + $"City={typed.Address?.City}, Roles={string.Join("/", typed.Roles ?? [])}");
 
         // 3) dynamic：由库展开成 AxiosDynamic（JSON 便利能力，与序列化器无关）
-        dynamic data = (await newtonsoft.GetAsync<dynamic>("users/1/pascal")).Data!;
+        dynamic data = await newtonsoft.GetAsync<dynamic>("users/1/pascal");
         Console.WriteLine($"  dynamic(AxiosDynamic): UserName={data.UserName}, Age={data.Age}, Roles[1]={data.Roles[1]}");
 
         Console.WriteLine("  提示：库本身仍零第三方依赖，Newtonsoft 只在示例项目中引用");

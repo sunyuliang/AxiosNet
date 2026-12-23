@@ -113,7 +113,7 @@ public sealed class TelemetryExample : IExample
 
         // 1) 成功请求：前两次 503、第三次成功，看重试如何出现在观测数据里
         var tag = Guid.NewGuid().ToString("N")[..8];
-        var response = await client.GetAsync<object>($"flaky?fail=2&tag={tag}");
+        var response = await client.GetFullAsync<object>($"flaky?fail=2&tag={tag}");
         Console.WriteLine($"  [1] GET /flaky（前两次 503，第三次成功）-> status={response.Status}，协议={response.ProtocolVersion}");
 
         // 2) 失败请求：4xx 直接抛错，span 上是 Error + error.type

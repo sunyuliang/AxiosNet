@@ -40,10 +40,10 @@ public sealed class CacheIdentityKeyExample : IExample
 
         var alice = await client.GetAsync<Dictionary<string, string>>("headers", c => c.Headers.Set("X-Api-Key", "alice"));
         var bob = await client.GetAsync<Dictionary<string, string>>("headers", c => c.Headers.Set("X-Api-Key", "bob"));
-        var aliceAgain = await client.GetAsync<Dictionary<string, string>>("headers", c => c.Headers.Set("X-Api-Key", "alice"));
+        var aliceAgain = await client.GetFullAsync<Dictionary<string, string>>("headers", c => c.Headers.Set("X-Api-Key", "alice"));
 
-        Console.WriteLine($"      alice -> x-api-key={alice.Data!["x-api-key"]}");
-        Console.WriteLine($"      bob   -> x-api-key={bob.Data!["x-api-key"]}（另一个键，没有命中 alice）");
+        Console.WriteLine($"      alice -> x-api-key={alice["x-api-key"]}");
+        Console.WriteLine($"      bob   -> x-api-key={bob["x-api-key"]}（另一个键，没有命中 alice）");
         Console.WriteLine($"      alice -> x-api-key={aliceAgain.Data!["x-api-key"]}（Request = {(aliceAgain.Request is null ? "null（命中缓存）" : "有请求消息")}）");
         Console.WriteLine("      键：" + cache.KeyFor(ConfigWithHeader("X-Api-Key", "alice"), new Uri(context.BaseUrl + "headers")));
     }
@@ -73,7 +73,7 @@ public sealed class CacheIdentityKeyExample : IExample
         var bob = await client.GetAsync<Dictionary<string, int>>(bobUri.AbsoluteUri);
         var aliceAgain = await client.GetAsync<Dictionary<string, int>>(aliceUri.AbsoluteUri);
 
-        Console.WriteLine($"      served: alice={alice.Data!["served"]} -> bob={bob.Data!["served"]} -> alice={aliceAgain.Data!["served"]}（第三次命中）");
+        Console.WriteLine($"      served: alice={alice["served"]} -> bob={bob["served"]} -> alice={aliceAgain["served"]}（第三次命中）");
     }
 
     /// <summary>
@@ -110,8 +110,8 @@ public sealed class CacheIdentityKeyExample : IExample
         var aliceKey = cache.KeyFor(Hooked("alice"), new Uri(context.BaseUrl + "headers"));
         var bobKey = cache.KeyFor(Hooked("bob"), new Uri(context.BaseUrl + "headers"));
 
-        Console.WriteLine($"      alice -> x-api-key={alice.Data!["x-api-key"]}");
-        Console.WriteLine($"      bob   -> x-api-key={bob.Data!["x-api-key"]}（bob 的钩子没进键，命中了 alice）");
+        Console.WriteLine($"      alice -> x-api-key={alice["x-api-key"]}");
+        Console.WriteLine($"      bob   -> x-api-key={bob["x-api-key"]}（bob 的钩子没进键，命中了 alice）");
         Console.WriteLine($"      两把键相同 = {aliceKey == bobKey}");
     }
 

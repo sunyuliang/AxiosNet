@@ -38,7 +38,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
         byte[]? hooked = null;
-        var response = await client.GetAsync<Dictionary<string, string>>("raw", c =>
+        var response = await client.GetFullAsync<Dictionary<string, string>>("raw", c =>
         {
             c.Observability.CaptureRawResponseBody = true;
             c.Observability.OnRawResponse = (_, bytes) => hooked = bytes.ToArray();
@@ -126,7 +126,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient();
 
         var payload = Encoding.UTF8.GetBytes("short");
-        var response = await client.GetAsync<byte[]>("http://short.local/x", c =>
+        var response = await client.GetFullAsync<byte[]>("http://short.local/x", c =>
         {
             c.Observability.CaptureRawResponseBody = true;
             c.ShortCircuit = new AxiosShortCircuit { Body = payload, ContentType = "text/plain" };
@@ -148,7 +148,7 @@ public sealed class RawResponseCaptureTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("bad", c =>
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("bad", c =>
             c.Observability.CaptureRawResponseBody = true));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
@@ -170,7 +170,7 @@ public sealed class RawResponseCaptureTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("bad"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("bad"));
 
         Assert.Null(ex.Response!.Data);
         Assert.Equal("not-json", ex.Response.RawText);
@@ -183,7 +183,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient();
         var payload = Encoding.UTF8.GetBytes("not-json");
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, int>>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, int>>(
             "http://short.local/x",
             c =>
             {
@@ -202,7 +202,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient();
         var payload = Encoding.ASCII.GetBytes(new string('x', 70 * 1024));
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<int>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<int>(
             "http://short.local/x",
             c => c.ShortCircuit = new AxiosShortCircuit { Body = payload, ContentType = "text/plain" }));
 
@@ -218,7 +218,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient();
         var payload = Encoding.UTF8.GetBytes("data-bytes");
 
-        var response = await client.GetAsync<byte[]>("http://short.local/x",
+        var response = await client.GetFullAsync<byte[]>("http://short.local/x",
             c => c.ShortCircuit = new AxiosShortCircuit { Data = payload, ContentType = "text/plain" });
 
         // Data 直接给 byte[]：字节在手上，视图与文本同样给，且不复制。
@@ -247,7 +247,7 @@ public sealed class RawResponseCaptureTests
         await client.GetAsync("x");
 
         // 第二次命中缓存但不发请求：正文按本次的类型重新解析失败，原文与字节同样要能读到。
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<int>("x", c =>
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<int>("x", c =>
             c.Observability.CaptureRawResponseBody = true));
 
         Assert.Single(server.Received);
@@ -269,7 +269,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
         client.Defaults.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"));
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("bad"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("bad"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Null(ex.Response!.Data);
@@ -292,7 +292,7 @@ public sealed class RawResponseCaptureTests
             Resilience = { Retry = { Policy = new RetryPolicy { MaxRetries = 1, Delay = TimeSpan.Zero } } },
         });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, int>>("retry", c =>
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, int>>("retry", c =>
             c.Observability.CaptureRawResponseBody = true));
 
         Assert.Equal(2, attempt);
@@ -329,7 +329,7 @@ public sealed class RawResponseCaptureTests
             Resilience = { Failover = new() { Endpoints = new[] { new Uri(mirror.Url) } } },
         });
 
-        var response = await client.GetAsync<Dictionary<string, bool>>("x");
+        var response = await client.GetFullAsync<Dictionary<string, bool>>("x");
 
         // 换端点成功：原文 / 字节 / 字节数全部是镜像这一份，不残留主端点 500 的正文。
         Assert.Equal(200, response.Status);
@@ -358,10 +358,10 @@ public sealed class RawResponseCaptureTests
             Observability = { CaptureRawResponseBody = true },
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
 
-        var revalidated = await client.GetAsync<Person>(server.Url + "x");
+        var revalidated = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 304 没有正文：RawBody 是缓存里的那一份，文本由它派生，与 Data 同源。
         Assert.Equal(2, server.Received.Count);
@@ -480,7 +480,7 @@ public sealed class RawResponseCaptureTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var response = await client.GetAsync<byte[]>("bin");
+        var response = await client.GetFullAsync<byte[]>("bin");
 
         // Data 就是那块数组：RawBody 直接别名，不额外占内存，也不需要开关。
         Assert.Equal(payload, response.Data);
@@ -494,7 +494,7 @@ public sealed class RawResponseCaptureTests
         using var client = new AxiosClient();
 
         var payload = Encoding.UTF8.GetBytes("short");
-        var response = await client.GetAsync<string>("http://short.local/x", c =>
+        var response = await client.GetFullAsync<string>("http://short.local/x", c =>
         {
             c.ShortCircuit = new AxiosShortCircuit { Body = payload, ContentType = "text/plain" };
         });
@@ -544,8 +544,8 @@ public sealed class RawResponseCaptureTests
             Caching = new AxiosNet.Cache.AxiosCache(new AxiosNet.Cache.AxiosCacheOptions()),
         });
 
-        await client.GetAsync<Dictionary<string, bool>>("x");
-        var hit = await client.GetAsync<Dictionary<string, bool>>("x");
+        await client.GetFullAsync<Dictionary<string, bool>>("x");
+        var hit = await client.GetFullAsync<Dictionary<string, bool>>("x");
 
         // 命中缓存不发请求：正文在缓存条目里，视图零成本。
         Assert.Single(server.Received);

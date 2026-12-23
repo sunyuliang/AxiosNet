@@ -320,7 +320,7 @@ public interface IEmptyApi
 public interface IGenericMethodApi
 {
     [Get("items")]
-    Task<AxiosResponse<T>> GetAsync<T>();
+    Task<AxiosResponse<T>> GetFullAsync<T>();
 }
 
 /// <summary>一个方法标了两个路由特性。</summary>

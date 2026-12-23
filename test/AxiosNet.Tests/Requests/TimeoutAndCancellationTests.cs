@@ -69,7 +69,7 @@ public sealed class TimeoutAndCancellationTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes("{\"ok\":true}")));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "ping", c => c.Timeout = TimeSpan.MaxValue);
+        var response = await client.GetFullAsync<Stream>(server.Url + "ping", c => c.Timeout = TimeSpan.MaxValue);
         await using (var stream = response.Data!)
         {
             await stream.CopyToAsync(Stream.Null);

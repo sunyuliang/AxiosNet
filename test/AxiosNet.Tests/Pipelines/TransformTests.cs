@@ -196,11 +196,11 @@ public sealed class TransformTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("n", 7)));
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var r1 = await client.GetAsync<Stream>("x");
+        var r1 = await client.GetFullAsync<Stream>("x");
         Assert.Equal(ResponseType.Stream, r1.Config!.ResponseType);
         r1.Data!.Dispose();
 
-        var r2 = await client.GetAsync<Person>("x", r1.Config!);
+        var r2 = await client.GetFullAsync<Person>("x", r1.Config!);
         Assert.NotNull(r2.Data);
         Assert.Equal("n", r2.Data!.Name);
     }
@@ -400,7 +400,7 @@ public sealed class TransformTests
 
         client.Defaults.Serialization.TransformResponse.Add((data, _) => "I:" + data);
 
-        var response = await client.GetAsync<string>("data", c =>
+        var response = await client.GetFullAsync<string>("data", c =>
             c.Serialization.TransformResponse.Add((data, _) => data + ":P"));
 
         // 非泛型链上返回的新实例也会带上处理过的 Data
@@ -476,7 +476,7 @@ public sealed class TransformTests
             TestJson.Response(new { code = 0, data = new { name = "alice" } }));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<System.Text.Json.JsonElement>(server.Url + "wrap", c =>
+        var response = await client.GetFullAsync<System.Text.Json.JsonElement>(server.Url + "wrap", c =>
             c.Serialization.TransformResponse.Add((data, _) =>
                 ((System.Text.Json.JsonElement)data!).GetProperty("data")));
 

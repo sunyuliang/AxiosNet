@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3254%20passed-success)](#build-and-test)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3136%20passed-success)](#build-and-test)
-[![coverage](https://img.shields.io/badge/coverage-94.02%25_(branch_88.78%25)-success)](#build-and-test)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3261%20passed-success)](#build-and-test)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3143%20passed-success)](#build-and-test)
+[![coverage](https://img.shields.io/badge/coverage-94.03%25_(branch_88.76%25)-success)](#build-and-test)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [简体中文](README.md) | **English**
@@ -61,7 +61,7 @@ Referencing the source tree: `dotnet add your-app.csproj reference src/AxiosNet/
 
 **Runtime baseline**: the modern assets cover .NET 6 and later; the compatibility asset covers .NET Framework 4.7.2+, .NET Core 2.0+ (including 3.1) and .NET 5. NuGet picks the asset automatically. .NET Core 1.0 / 1.1 only supports up to `netstandard1.6` and is out of scope; see [.NET Standard 2.0 compatibility asset](#net-standard-20-compatibility-asset) for the capability boundaries.
 
-**Upgrading from 1.x**: see [breaking changes in 1.5](docs/breaking-changes-1.5.en.md) for renames and tightened behavior; [breaking changes in 1.8](docs/breaking-changes-1.8.en.md) covers the declarative return shape and query parameters on read verbs.
+**Upgrading from 1.x**: see [breaking changes in 1.5](docs/breaking-changes-1.5.en.md) for renames and tightened behavior; [breaking changes in 1.8](docs/breaking-changes-1.8.en.md) covers the declarative return shape and query parameters on read verbs; [breaking changes in 1.9](docs/breaking-changes-1.9.en.md) covers the body-only default of generic shortcut methods.
 
 ## Quick start
 
@@ -71,14 +71,17 @@ Direct one-line calls:
 
 using AxiosNet;
 
-// string form: returns the full response (Status / Headers / Data)
-var rsp=await Axios.GetAsync<string>("https://api.example.com/users/1");
+// string form: the body comes back directly (raw text, not parsed)
+var text=await Axios.GetAsync<string>("https://api.example.com/users/1");
 
-// dynamic object form: Data is an AxiosDynamic at runtime
+// dynamic object form: the body is an AxiosDynamic at runtime
 var dyUser=await Axios.GetAsync<dynamic>("https://api.example.com/users/1");
 
-// strongly typed form: Data is already deserialized to User
-var user=(await Axios.GetAsync<User>("https://api.example.com/users/1")).Data!;
+// strongly typed form: the body is already deserialized to User
+var user=await Axios.GetAsync<User>("https://api.example.com/users/1");
+
+// need the full response (Status / Headers / Request)? use *FullAsync
+var rsp=await Axios.GetFullAsync<User>("https://api.example.com/users/1");
 
 ```
 
@@ -90,7 +93,7 @@ using var http = Axios.Create(c =>
     c.BaseAddress = "https://api.example.com/";
     c.Timeout = TimeSpan.FromSeconds(10);   // defaults to 100s (same as HttpClient); override as needed
 });
-var user = (await http.GetAsync<User>("users/1")).Data!;
+var user = await http.GetAsync<User>("users/1");
 ```
 
 > **`Timeout` defaults to 100 seconds**, matching `HttpClient.Timeout`; set it to `TimeSpan.Zero` to disable. A .NET server has no host-level cap, so with the timeout disabled:
@@ -148,14 +151,15 @@ Five concepts:
 
 `AxiosAotMetadataException` means the source generator is not enabled and is not folded into `AxiosException`; every other request failure is caught as `AxiosException`.
 
-The generic argument decides what `Data` is:
+Generic shortcut methods deliver the body by default (`T`, or `default` when the body is empty); to get the full response (status / headers / request message) use the matching `*FullAsync<T>` (returns `AxiosResponse<T>`). The generic argument decides the shape:
 
-| Call | `Data` type | Use for |
+| Call | You get | Use for |
 | --- | --- | --- |
 | `GetAsync<string>` | `string` (raw, not parsed) | Plain-text APIs, debugging, custom parsing |
 | `GetAsync<dynamic>` | `AxiosDynamic` (member / index access, missing members return `null`) | Unstable or unknown schemas, quick checks |
-| `GetAsync<T>` | `T` | Production code |
-| `GetAsync()` (non-generic) | `JsonElement` (falls back to raw text on invalid JSON, `byte[]` for binary) | Inspecting shape, no type needed |
+| `GetAsync<T>` | `T` (the body) | Production code |
+| `GetAsync()` (non-generic) | `AxiosResponse`: `Data` is `JsonElement` (falls back to raw text on invalid JSON, `byte[]` for binary) | Inspecting shape, no type needed |
+| `GetFullAsync<T>` | `AxiosResponse<T>`: status / headers / request message / `Data` (`T`) | When you need the full response |
 
 Next: browse by capability in [Common tasks](#common-tasks) or configure item by item in [Configuration](#configuration); for grouped endpoints see [Declarative client](#declarative-client).
 
@@ -200,15 +204,16 @@ Constants: `AxiosContentType.Json` / `FormUrlEncoded` / `MultipartFormData` / `O
 >
 > Mixing instance defaults with per-request overrides: see [instance defaults vs. per-request](#clients).
 
-**Four overload shapes, one per need** (the same set for every verb, on both `AxiosClient` and `Axios`):
+**Overloads come in three return shapes, pick by what you need** (the same set for every verb, on both `AxiosClient` and `Axios`):
 
 | You want | Call | Returns |
 | --- | --- | --- |
+| Only the body, deserialized into `T` | `GetAsync<T>(url, c => …, ct)` | `T` (`default` when the body is empty) |
 | The response without deserializing | `GetAsync(url, c => …, ct)` | `AxiosResponse` (`Data` is `object`) |
-| Deserialized into `T` | `GetAsync<T>(url, c => …, ct)` | `AxiosResponse<T>` |
-| Query parameters | `GetAsync(url, query, c => …, ct)` | either of the above |
-| A request body | `PostAsync(url, data, c => …, ct)`; on read verbs write `c => c.Body = …` | either of the above |
-| Only a cancellation token | `GetAsync(url, ct)` | `AxiosResponse` / `AxiosResponse<T>` |
+| Full response + deserialized into `T` | `GetFullAsync<T>(url, c => …, ct)` | `AxiosResponse<T>` (status / headers / request message / `Data`) |
+| Query parameters | `GetAsync(url, query, c => …, ct)` / `GetAsync<T>(url, query, …)` / `GetFullAsync<T>(url, query, …)` | the same three as above |
+| A request body | `PostAsync(url, data, c => …, ct)` / `PostAsync<T>(url, data, …)` / `PostFullAsync<T>(url, data, …)`; on read verbs write `c => c.Body = …` | the same three as above |
+| Only a cancellation token | `GetAsync(url, ct)` / `GetAsync<T>(url, ct)` / `GetFullAsync<T>(url, ct)` | `AxiosResponse` / `T` / `AxiosResponse<T>` |
 
 - Arguments 2–4 all have defaults (`query` on read verbs, `data` on write verbs, plus `configure` and `cancellationToken`), so `GetAsync(url)` is enough; `GetAsync(url, ct)` is the **explicit-token** shape, so a token is never mistaken for a body.
 - To send one request with a **pre-built config**, use `RequestAsync(config)` (available on both the client and the static facade; the config carries its own url / method). On the instance, `GetAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` / `PostAsync` / `PutAsync` / `PatchAsync` additionally take `(url, config)`: the url / method arguments override the same fields in the config, and **your object is never mutated in place**. The form verbs (`PostFormAsync` etc.) have no such shape; they exist to set the form `ContentType`, so use `RequestAsync` when you have a config.
@@ -339,29 +344,28 @@ var dyn    = await http.GetAsync<dynamic>("users/1");                     // no 
 
 `<Stream>` / `<byte[]>` / `<dynamic>` switch `ResponseType` automatically — you rarely set it by hand.
 
-`HttpContent` is a **request-side** "raw content" shape only; the response side has no counterpart. `GetAsync<HttpContent>` (and its subclasses) throws `ERR_BAD_OPTION_VALUE` **before sending** and points at the right spelling (bytes / stream / text), instead of firing a request that then fails to deserialize.
+`HttpContent` is a **request-side** "raw content" shape only; the response side has no counterpart. `GetAsync<HttpContent>` / `GetFullAsync<HttpContent>` (and their subclasses) throw `ERR_BAD_OPTION_VALUE` **before sending** and point at the right spelling (bytes / stream / text), instead of firing a request that then fails to deserialize.
 
-**When the body must be there, use `DataOrThrow()`**: `Data` is nullable, so code that is sure of a body often writes `Data!` to silence the compiler — and an actually empty body (204, or a server that forgot to write one) then surfaces as a `NullReferenceException` deep inside business logic with no request context. `DataOrThrow()` turns that into one explicit assertion: an empty body throws `ERR_BAD_RESPONSE` (with a `string` target, a server that sent zero bytes yields an empty string rather than `null`, and that counts as empty too), the message names the expected type, and the exception carries `Config` / `Response`:
+**When the body must be there, use `DataOrThrow()`**: `GetAsync<T>` returns `default` for an empty body, which cannot tell a forgotten body apart from a legitimate empty one; on the full-response shape `Data` is nullable too. `AxiosResponse<T>.DataOrThrow()` turns "there must be a body" into one explicit assertion: an empty body throws `ERR_BAD_RESPONSE` (with a `string` target, a server that sent zero bytes yields an empty string rather than `null`, and that counts as empty too), the message names the expected type, and the exception carries `Config` / `Response`:
 
 ```csharp
-var user = (await http.GetAsync<User>("users/1")).DataOrThrow();   // empty body -> ERR_BAD_RESPONSE
+var user = (await http.GetFullAsync<User>("users/1")).DataOrThrow();   // empty body -> ERR_BAD_RESPONSE
 ```
 
-Endpoints where an empty body is legitimate (204 deletes, HEAD probes) keep using `Data` and handling `null`.
+Endpoints where an empty body is legitimate (204 deletes, HEAD probes) use `GetAsync<T>` and handle `default`, or `GetFullAsync<T>` and handle `Data == null`.
 
 Downloading:
 
 ```csharp
 // Large files: stream to disk, constant memory
-var response = await http.GetAsync<Stream>("files/report.zip");
-await using (var source = response.Data!)
+await using (var source = await http.GetAsync<Stream>("files/report.zip"))
 await using (var target = File.Create(@"D:\downloads\report.zip"))
 {
     await source.CopyToAsync(target);
 }
 
 // Small files
-var bytes = (await http.GetAsync<byte[]>("files/icon.png")).Data!;
+var bytes = await http.GetAsync<byte[]>("files/icon.png");
 await File.WriteAllBytesAsync(@"D:\downloads\icon.png", bytes);
 ```
 
@@ -548,7 +552,7 @@ Besides the callback, the response object itself carries two read-only entries t
 | `RawText` | Whenever `RawBody` has a value | The text decoded with the response `charset`, decoded on first read. Error responses always have it (the error message needs it); when parsing failed, `Data` is `null` while this still holds the original text |
 
 ```csharp
-var response = await client.GetAsync<User>("users/1", c => c.Observability.CaptureRawResponseBody = true);
+var response = await client.GetFullAsync<User>("users/1", c => c.Observability.CaptureRawResponseBody = true);
 
 logger.LogInformation("raw body: {Body}", response.RawText);
 ```
@@ -562,7 +566,7 @@ logger.LogInformation("raw body: {Body}", response.RawText);
 
 | Method | Notes |
 | --- | --- |
-| `GetAsync` / `PostAsync` / `PutAsync` / `PatchAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` | Each comes as non-generic → `JsonElement` and generic → `T`; all accept `data`, `configure`, `CancellationToken` |
+| `GetAsync` / `PostAsync` / `PutAsync` / `PatchAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` | Each comes in three return shapes: non-generic → `AxiosResponse` (`Data` is `JsonElement`), generic `*Async<T>` → the body `T`, and `*FullAsync<T>` → `AxiosResponse<T>`; all accept `data`, `configure`, `CancellationToken` |
 | `PostFormAsync` / `PutFormAsync` / `PatchFormAsync` | Send `multipart/form-data` by default |
 | `RequestAsync(config)` / `RequestAsync<T>(config)` | Pass a full `AxiosConfig` |
 | `GetUri(config)` / `GetUri(c => ...)` | Build the URL only |
@@ -675,7 +679,7 @@ if (Axios.IsAxiosError(ex) && !Axios.IsCancel(ex)) { /* ... */ }
 
 When a status is rejected (4xx / 5xx) or the body fails to parse, `Message` appends a response-body snippet (at most 512 characters, newlines folded to spaces), so logging `ex.Message` alone still shows the server's reason. Use `ex.ResponseBody` (same as `ex.Response.RawText`) for the full text; `ToJson()` exposes it as `responseBody`.
 
-`Data` on an error response is a **lenient** parse: once the status is rejected, a body that looks like JSON is deserialized into the target type as far as it goes, missing members simply take their defaults — 4xx + `{"error":"bad thing"}` for `GetAsync<User>` yields a default `User` instance (`Id=0`, `Name=null`), not `null`. Do not treat it as data the server confirmed; `ResponseBody` / `RawText` is the trustworthy text. `Data` is only `null` when the body failed to parse or the response was streaming.
+`Data` on an error response is a **lenient** parse: once the status is rejected, a body that looks like JSON is deserialized into the target type as far as it goes, missing members simply take their defaults — 4xx + `{"error":"bad thing"}` for `GetAsync<User>` / `GetFullAsync<User>` yields a default `User` instance (`Id=0`, `Name=null`), not `null`. Do not treat it as data the server confirmed; `ResponseBody` / `RawText` is the trustworthy text. `Data` is only `null` when the body failed to parse or the response was streaming.
 
 When every backup endpoint failed, the exception describes the **first** failing endpoint: `Message` / `Request` / `Status` / `ResponseBody` all belong to that one attempt, and `Response` is a snapshot of that moment — later endpoints cannot rewrite it.
 
@@ -1734,7 +1738,7 @@ client.Interceptors.Request.Use(config =>
 });
 
 // Mock / fixture: the data is already materialised
-var response = await client.GetAsync<User>("users/1",
+var user = await client.GetAsync<User>("users/1",
     c => c.ShortCircuit = AxiosShortCircuit.From(new User { Id = 1, Name = "stub" }));
 ```
 
@@ -2668,7 +2672,7 @@ Four groups; click a capability to jump to its section. Boundaries and edge case
 
 | Capability | What you get | How |
 | --- | --- | --- |
-| [Four response shapes](#quick-start) | Raw text / `JsonElement` / `dynamic` / strong type | `GetAsync<string>` / `GetAsync()` / `GetAsync<dynamic>` / `GetAsync<T>` |
+| [Four response shapes](#quick-start) | Raw text / `JsonElement` / `dynamic` / strong type; body by default, add `Full` for the full response | `GetAsync<string>` / `GetAsync()` / `GetAsync<dynamic>` / `GetAsync<T>` / `GetFullAsync<T>` |
 | [Declarative API](#declarative-client) | Describe requests with models or interfaces; `ApiClient` makes the call — or generate it from OpenAPI | `[Get("users/{id}")] class X : IApiRequest<User>` / `client.Create<T>()` / `axiosnet-gen` ([OpenAPI import](#openapi-import)) |
 | [Client instance](#clients) | One baseURL + timeout + default headers | `Axios.Create(c => ...)` / `new AxiosClient(config)` |
 | [URL only](#methods-and-urls) | Build the final URL without sending | `client.GetUri(c => ...)` |
@@ -2844,15 +2848,15 @@ Sources compile as **C# 12**: every project declares `<LangVersion>12.0</LangVer
 
 | Test project | Cases | Frameworks | Executions |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests` (core + declarative) | 3038 / 3007 | `net8.0` / `net6.0` | 6045 |
+| `AxiosNet.Tests` (core + declarative) | 3045 / 3014 | `net8.0` / `net6.0` | 6059 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests` (OpenAPI generation) | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests` (netstandard2.0 compat asset) | 65 / 60 | `net8.0` / `net472` | 125 |
-| **Total** | **3254 / 3136** | | **6390** |
+| **Total** | **3261 / 3143** | | **6404** |
 
 Each cell counts the cases run on that TFM from the same sources — the two sides of the slash are not "total / passed".
 
-Line coverage **94.02%**, branch coverage **88.78%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
+Line coverage **94.03%**, branch coverage **88.76%** (`AxiosNet.Tests` / net8.0, cobertura report, excluding the perf and allocation suites):
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

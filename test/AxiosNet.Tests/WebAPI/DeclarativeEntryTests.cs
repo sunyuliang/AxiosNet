@@ -36,7 +36,7 @@ public sealed class DeclarativeEntryTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("alice", 18)));
         using var http = Axios.Create(server.Url, c => c.Timeout = TimeSpan.FromSeconds(5));
 
-        var user = (await http.GetAsync<Person>("users/1")).Data!;
+        var user = (await http.GetFullAsync<Person>("users/1")).Data!;
 
         Assert.Equal("alice", user.Name);
         var received = Assert.Single(server.Received);
@@ -266,7 +266,7 @@ public sealed class DeclarativeEntryTests
         Assert.NotNull(declarative.Cause);
         Assert.Empty(server.Received);
 
-        var core = await Assert.ThrowsAnyAsync<AxiosException>(() => client.Axios.GetAsync<Person>("users/1"));
+        var core = await Assert.ThrowsAnyAsync<AxiosException>(() => client.Axios.GetFullAsync<Person>("users/1"));
 
         // 核心直调的对外码是历史契约，不因声明式的改判器而变。
         Assert.Equal(AxiosException.ErrBadOptionValue, core.Code);

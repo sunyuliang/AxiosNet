@@ -24,7 +24,7 @@ public sealed class StreamLazyCancellationTests
         var content = new RecordingContent(1024);
         using var client = new AxiosClient(handler: new RecordingHandler(content));
 
-        var response = await client.GetAsync<Stream>("http://probe.invalid/big", c => c.Timeout = TimeSpan.Zero);
+        var response = await client.GetFullAsync<Stream>("http://probe.invalid/big", c => c.Timeout = TimeSpan.Zero);
         await using var stream = response.Data!;
 
         var total = await ReadAllAsync(stream);
@@ -43,7 +43,7 @@ public sealed class StreamLazyCancellationTests
         var content = new RecordingContent(1024);
         using var client = new AxiosClient(handler: new RecordingHandler(content));
 
-        var response = await client.GetAsync<Stream>("http://probe.invalid/big", c => c.Timeout = TimeSpan.FromSeconds(30));
+        var response = await client.GetFullAsync<Stream>("http://probe.invalid/big", c => c.Timeout = TimeSpan.FromSeconds(30));
         await using var stream = response.Data!;
 
         var total = await ReadAllAsync(stream);
@@ -63,7 +63,7 @@ public sealed class StreamLazyCancellationTests
         using var client = new AxiosClient(handler: new RecordingHandler(content));
         using var cts = new CancellationTokenSource();
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             "http://probe.invalid/big",
             configure: null,
             cancellationToken: cts.Token);

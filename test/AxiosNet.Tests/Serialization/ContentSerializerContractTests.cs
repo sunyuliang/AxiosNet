@@ -58,7 +58,7 @@ public sealed class ContentSerializerContractTests
             Serialization = { BodySerializers = { Default = serializer } }
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("ada", response.Data!.Name);
         Assert.Equal(36, response.Data.Age);
@@ -84,7 +84,7 @@ public sealed class ContentSerializerContractTests
             Serialization = { BodySerializers = { Default = serializer } }
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 非 UTF-8 正文按声明 charset 解码后才进文本入口；序列化器看到的不是原始坏字节。
         Assert.Equal(new[] { "name=José;age=3" }, serializer.TextSnapshot());
@@ -153,7 +153,7 @@ public sealed class ContentSerializerContractTests
             });
 
         var response = await client
-            .PostAsync<Person>(server.Url + "x", new Person("ada", 36))
+            .PostFullAsync<Person>(server.Url + "x", new Person("ada", 36))
             .WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal("ada", response.Data!.Name);
@@ -197,7 +197,7 @@ public sealed class ContentSerializerContractTests
         });
 
         var error = await Assert.ThrowsAsync<AxiosException>(
-            () => client.GetAsync<Person>(server.Url + "x"));
+            () => client.GetFullAsync<Person>(server.Url + "x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);
         Assert.Single(server.Received);
@@ -217,7 +217,7 @@ public sealed class ContentSerializerContractTests
             Serialization = { BodySerializers = { Default = serializer } }
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 空体 / 全空白正文由库直接判空为 null，不交给序列化器。
         Assert.Null(response.Data);

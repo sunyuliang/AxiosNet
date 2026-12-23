@@ -34,7 +34,7 @@ public sealed class SingleFileUploadExample : IExample
                     c.Headers.Set("X-File-Name", "single-file.bin");
                 });
 
-                var data = raw.Data;
+                var data = raw;
                 Console.WriteLine(
                     $"  裸流直传: 服务端收到 fileName={data.GetProperty("fileName").GetString()}, "
                     + $"bytes={data.GetProperty("bytes").GetInt64()}, "
@@ -49,7 +49,7 @@ public sealed class SingleFileUploadExample : IExample
                 note = "季度报告"
             });
 
-            var multipart = form.Data;
+            var multipart = form;
             Console.WriteLine(
                 $"  multipart: field={multipart.GetProperty("field").GetString()}, "
                 + $"fileName={multipart.GetProperty("fileName").GetString()}, "

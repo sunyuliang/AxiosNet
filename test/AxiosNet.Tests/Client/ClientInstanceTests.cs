@@ -373,7 +373,7 @@ public sealed class ClientInstanceTests
 
         using (client)
         {
-            var response = await client.GetAsync<JsonElement>("anything");
+            var response = await client.GetFullAsync<JsonElement>("anything");
             Assert.Equal("instance-default", response.Data.GetProperty("trace").GetString());
             Assert.Equal("/anything", server.Received[0].Path);
         }
@@ -451,7 +451,7 @@ public sealed class ClientInstanceTests
         var calls = Enumerable.Range(0, 64).Select(async i =>
         {
             var tag = i.ToString(CultureInfo.InvariantCulture);
-            var response = await client.GetAsync<string>("echo", c => c.Headers.Set("X-Req", tag));
+            var response = await client.GetFullAsync<string>("echo", c => c.Headers.Set("X-Req", tag));
             Assert.Equal(tag, response.Data);
         });
 

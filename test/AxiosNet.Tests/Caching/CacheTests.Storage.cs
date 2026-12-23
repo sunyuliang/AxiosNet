@@ -122,8 +122,8 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(request => TestJson.Response(new { path = request.Path }));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var a = await client.GetAsync<Dictionary<string, string>>(server.Url + "a");
-        var b = await client.GetAsync<Dictionary<string, string>>(server.Url + "b");
+        var a = await client.GetFullAsync<Dictionary<string, string>>(server.Url + "a");
+        var b = await client.GetFullAsync<Dictionary<string, string>>(server.Url + "b");
 
         Assert.Equal(2, server.Received.Count);
         Assert.Equal("/a", a.Data?["path"]);
@@ -140,11 +140,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Dictionary<string, string>>(
+        var first = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("Authorization", "Bearer one"));
-        var second = await client.GetAsync<Dictionary<string, string>>(
+        var second = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("Authorization", "Bearer two"));
-        var third = await client.GetAsync<Dictionary<string, string>>(
+        var third = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("Authorization", "Bearer one"));
 
         Assert.Equal(2, server.Received.Count);
@@ -164,11 +164,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Dictionary<string, string>>(
+        var first = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Transport.Auth = AxiosCredential.Basic("alice", "pw"));
-        var second = await client.GetAsync<Dictionary<string, string>>(
+        var second = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Transport.Auth = AxiosCredential.Basic("bob", "pw"));
-        var third = await client.GetAsync<Dictionary<string, string>>(
+        var third = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Transport.Auth = AxiosCredential.Basic("alice", "pw"));
 
         Assert.Equal(2, server.Received.Count);
@@ -190,11 +190,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Dictionary<string, string>>(
+        var first = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "alice"));
-        var second = await client.GetAsync<Dictionary<string, string>>(
+        var second = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "bob"));
-        var third = await client.GetAsync<Dictionary<string, string>>(
+        var third = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "alice"));
 
         Assert.Single(server.Received);
@@ -249,11 +249,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = cache });
 
-        var first = await client.GetAsync<Dictionary<string, string>>(
+        var first = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "alice"));
-        var second = await client.GetAsync<Dictionary<string, string>>(
+        var second = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "bob"));
-        var third = await client.GetAsync<Dictionary<string, string>>(
+        var third = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config => config.Headers.Set("X-Api-Key", "alice"));
 
         Assert.Equal(2, server.Received.Count);
@@ -297,7 +297,7 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = cache });
 
-        var first = await client.GetAsync<Dictionary<string, string>>(
+        var first = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config =>
             {
                 config.Observability.OnSendingRequest = (request, _, _) =>
@@ -307,7 +307,7 @@ public sealed partial class CacheTests
                     return ValueTask.CompletedTask;
                 };
             });
-        var second = await client.GetAsync<Dictionary<string, string>>(
+        var second = await client.GetFullAsync<Dictionary<string, string>>(
             server.Url + "x", config =>
             {
                 config.Observability.OnSendingRequest = (request, _, _) =>
@@ -334,8 +334,8 @@ public sealed partial class CacheTests
             Caching = NewCache(o => o.KeySelector = (_, _) => "everything")
         });
 
-        await client.GetAsync<Dictionary<string, string>>(server.Url + "a");
-        var second = await client.GetAsync<Dictionary<string, string>>(server.Url + "b");
+        await client.GetFullAsync<Dictionary<string, string>>(server.Url + "a");
+        var second = await client.GetFullAsync<Dictionary<string, string>>(server.Url + "b");
 
         // 同一个键：第二个 URL 拿到的是第一条的响应。
         Assert.Single(server.Received);
@@ -543,8 +543,8 @@ public sealed partial class CacheTests
         var store = new RecordingStore();
         using var client = new AxiosClient(new AxiosConfig { Caching = new AxiosCache(new AxiosCacheOptions { Store = store }) });
 
-        await client.GetAsync<Person>(server.Url + "x");
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal(2, store.Gets.Count);
@@ -559,11 +559,11 @@ public sealed partial class CacheTests
         var store = new MemoryCacheStore();
 
         using var first = new AxiosClient(new AxiosConfig { Caching = new AxiosCache(new AxiosCacheOptions { Store = store }) });
-        await first.GetAsync<Person>(server.Url + "x");
+        await first.GetFullAsync<Person>(server.Url + "x");
 
         // 第二个实例挂同一个存储：跨实例命中（Redis 这类外部存储的形态）。
         using var second = new AxiosClient(new AxiosConfig { Caching = new AxiosCache(new AxiosCacheOptions { Store = store }) });
-        var hit = await second.GetAsync<Person>(server.Url + "x");
+        var hit = await second.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal("ada", hit.Data?.Name);
@@ -576,7 +576,7 @@ public sealed partial class CacheTests
         var store = new RecordingStore { OnGet = () => throw new InvalidOperationException("store down") };
         using var client = new AxiosClient(new AxiosConfig { Caching = new AxiosCache(new AxiosCacheOptions { Store = store }) });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("ada", response.Data?.Name);
         Assert.Single(server.Received);
@@ -589,8 +589,8 @@ public sealed partial class CacheTests
         var store = new RecordingStore { OnSet = () => throw new InvalidOperationException("store down") };
         using var client = new AxiosClient(new AxiosConfig { Caching = new AxiosCache(new AxiosCacheOptions { Store = store }) });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("ada", first.Data?.Name);
         Assert.Equal("ada", second.Data?.Name);
@@ -613,7 +613,7 @@ public sealed partial class CacheTests
         });
 
         var started = DateTime.UtcNow;
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
         var elapsed = DateTime.UtcNow - started;
 
         // 存储挂起只按「这次没缓存」处理：响应照常交付，不被落库拖住。

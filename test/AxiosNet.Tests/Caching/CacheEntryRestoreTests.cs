@@ -54,7 +54,7 @@ public sealed class CacheEntryRestoreTests
         Assert.Equal(receivedAt, entry.ReceivedAt);
         Assert.Equal(TimeSpan.FromSeconds(5), entry.StoredAge);
 
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             server.Url + "users/1",
             c => c.ShortCircuit = entry);
 
@@ -151,8 +151,8 @@ public sealed class CacheEntryRestoreTests
             ContentType = AxiosContentType.Json
         };
 
-        var fromRestore = await client.GetAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = restored);
-        var fromDirect = await client.GetAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = direct);
+        var fromRestore = await client.GetFullAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = restored);
+        var fromDirect = await client.GetFullAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = direct);
 
         Assert.Empty(server.Received);
         Assert.Equal(fromDirect.Status, fromRestore.Status);
@@ -206,7 +206,7 @@ public sealed class CacheEntryRestoreTests
         Assert.All(entry.MultiValueHeaders!, header => Assert.NotNull(header.Value));
         Assert.Empty(entry.MultiValueHeaderValues!);
 
-        var response = await client.GetAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = entry);
+        var response = await client.GetFullAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = entry);
 
         Assert.Empty(server.Received);
         Assert.Equal("cached", response.Data!.Name);

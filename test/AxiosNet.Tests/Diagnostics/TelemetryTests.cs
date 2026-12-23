@@ -520,8 +520,8 @@ public sealed class TelemetryTests
             Caching = new AxiosCache(new AxiosCacheOptions { Store = new AlwaysStaleStore() })
         });
 
-        await client.GetAsync<Person>(server.Url + path);
-        var revalidated = await client.GetAsync<Person>(server.Url + path);
+        await client.GetFullAsync<Person>(server.Url + path);
+        var revalidated = await client.GetFullAsync<Person>(server.Url + path);
 
         // 第二次真的发出去了（带校验器），但正文来自缓存：按未命中计入命中率，另外单独计一次复用。
         Assert.Equal(2, server.Received.Count);

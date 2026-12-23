@@ -33,7 +33,7 @@ public sealed class CustomHandlerExample : IExample
         {
             var headers = await injected.GetAsync<JsonElement>("headers");
 
-            Console.WriteLine($"  注入 Handler（无池）: 拦截 {singleTrace.Count} 次, 服务端看到 x-trace-id={headers.Data.GetProperty("x-trace-id").GetString()}, usesPool={injected.UsesConnectionPool}");
+            Console.WriteLine($"  注入 Handler（无池）: 拦截 {singleTrace.Count} 次, 服务端看到 x-trace-id={headers.GetProperty("x-trace-id").GetString()}, usesPool={injected.UsesConnectionPool}");
         }
 
         // 3) 连接池 + HandlerFactory：既保留"按 origin 一个 Handler + 连接复用"，又能插入自定义 Handler

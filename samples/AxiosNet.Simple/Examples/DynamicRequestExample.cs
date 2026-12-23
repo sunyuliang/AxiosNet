@@ -23,8 +23,7 @@ public sealed class DynamicRequestExample : IExample
         payload.address.city = "Shenzhen";
 
         // (object) 转换：避免整条调用变成动态调用
-        var response = await Axios.PostAsync<object>(context.BaseUrl + "echo", (object)payload);
-        dynamic echoed = response.Data!;
+        dynamic echoed = await Axios.PostAsync<object>(context.BaseUrl + "echo", (object)payload);
         Console.WriteLine($"  回显: name={echoed.name}, age={echoed.age}, address.city={echoed.address.city}");
 
         // ExpandoObject 同样可用：任何 IDictionary<string,object> 都能当 body / params
@@ -34,13 +33,11 @@ public sealed class DynamicRequestExample : IExample
         query.filter = new AxiosDynamic();
         query.filter.kind = "music";
 
-        var searchResponse = await Axios.GetAsync<object>(context.BaseUrl + "search", c => c.Params = query);
-        dynamic data = searchResponse.Data!;
+        dynamic data = await Axios.GetAsync<object>(context.BaseUrl + "search", c => c.Params = query);
         Console.WriteLine($"  query -> {data.query}");
 
         // 响应对象零转换直接当 params 复用
-        var reuseResponse = await Axios.GetAsync<object>(context.BaseUrl + "search", c => c.Params = (object)payload);
-        dynamic reused = reuseResponse.Data!;
+        dynamic reused = await Axios.GetAsync<object>(context.BaseUrl + "search", c => c.Params = (object)payload);
         Console.WriteLine($"  复用响应对象作 params -> query={reused.query}");
     }
 }

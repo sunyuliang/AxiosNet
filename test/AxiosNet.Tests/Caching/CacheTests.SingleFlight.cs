@@ -22,7 +22,7 @@ public sealed partial class CacheTests
         var tasks = new List<Task<AxiosResponse<Person>>>();
         for (var i = 0; i < 10; i++)
         {
-            tasks.Add(client.GetAsync<Person>(server.Url + "x"));
+            tasks.Add(client.GetFullAsync<Person>(server.Url + "x"));
         }
 
         // 等第一次发送真的到了服务端，再放行。
@@ -55,12 +55,12 @@ public sealed partial class CacheTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
         // 领导者用默认 ValidateStatus：这次 500 会变成 ERR_BAD_RESPONSE。
-        var leader = client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
+        var leader = client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
 
         await WaitUntilAsync(() => Volatile.Read(ref calls) == 1);
 
         // 跟随者共享领导者的 500 响应，但按自己的 ValidateStatus 判成成功；服务端不再发第二次。
-        var follower = client.GetAsync<Person>(server.Url + "x", c =>
+        var follower = client.GetFullAsync<Person>(server.Url + "x", c =>
         {
             c.Headers.Set("X-Viewer", "follower");
             c.ValidateStatus = _ => true;
@@ -98,7 +98,7 @@ public sealed partial class CacheTests
         var tasks = new List<Task<AxiosResponse<Person>>>();
         for (var i = 0; i < 5; i++)
         {
-            tasks.Add(client.GetAsync<Person>(server.Url + "x"));
+            tasks.Add(client.GetFullAsync<Person>(server.Url + "x"));
         }
 
         await WaitUntilAsync(() => server.Received.Count == 5);
@@ -113,8 +113,8 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ada", 36)));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(o => o.SingleFlight = false) });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.NotNull(first.Request);
@@ -142,7 +142,7 @@ public sealed partial class CacheTests
             return Task.FromResult(c);
         });
 
-        var leader = client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
+        var leader = client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
         await WaitUntilAsync(() => Volatile.Read(ref calls) == 1);
 
         // 4 个并发跟随者：第 1 个自己接受 500，其余 3 个各自按默认口径报错。
@@ -150,7 +150,7 @@ public sealed partial class CacheTests
         for (var i = 0; i < 4; i++)
         {
             var viewer = "f" + i;
-            followers.Add(client.GetAsync<Person>(server.Url + "x", c =>
+            followers.Add(client.GetFullAsync<Person>(server.Url + "x", c =>
             {
                 c.Headers.Set("X-Viewer", viewer);
                 if (viewer == "f0")
@@ -207,13 +207,13 @@ public sealed partial class CacheTests
             Caching = NewCache(options => options.ShouldCache = _ => true)
         });
 
-        var leader = client.GetAsync<Stream>(server.Url + "s");
+        var leader = client.GetFullAsync<Stream>(server.Url + "s");
         await WaitUntilAsync(() => Volatile.Read(ref calls) == 1);
 
         var followers = new List<Task<AxiosResponse<Stream>>>();
         for (var i = 0; i < 3; i++)
         {
-            followers.Add(client.GetAsync<Stream>(server.Url + "s"));
+            followers.Add(client.GetFullAsync<Stream>(server.Url + "s"));
         }
 
         await Task.Delay(100);
@@ -247,15 +247,15 @@ public sealed partial class CacheTests
             Caching = NewCache(options => options.MaxSharedFailureBodyBytes = 1024)
         });
 
-        var leader = client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
+        var leader = client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "leader"));
         await WaitUntilAsync(() => Volatile.Read(ref calls) == 1);
 
-        var accepted = client.GetAsync<Person>(server.Url + "x", c =>
+        var accepted = client.GetFullAsync<Person>(server.Url + "x", c =>
         {
             c.Headers.Set("X-Viewer", "accepted");
             c.ValidateStatus = _ => true;
         });
-        var rejected = client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "rejected"));
+        var rejected = client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("X-Viewer", "rejected"));
 
         await Task.Delay(100);
         release.SetResult(true);
@@ -282,11 +282,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var leader = client.GetAsync<Person>(server.Url + "x");
+        var leader = client.GetFullAsync<Person>(server.Url + "x");
         await WaitUntilAsync(() => server.Received.Count == 1);
 
         using var cts = new CancellationTokenSource();
-        var follower = client.GetAsync<Person>(server.Url + "x", config => config.CancellationToken = cts.Token);
+        var follower = client.GetFullAsync<Person>(server.Url + "x", config => config.CancellationToken = cts.Token);
         await Task.Delay(100);
         cts.Cancel();
 
@@ -313,10 +313,10 @@ public sealed partial class CacheTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
         using var leaderCts = new CancellationTokenSource();
-        var leader = client.GetAsync<Person>(server.Url + "x", config => config.CancellationToken = leaderCts.Token);
+        var leader = client.GetFullAsync<Person>(server.Url + "x", config => config.CancellationToken = leaderCts.Token);
         await WaitUntilAsync(() => server.Received.Count == 1);
 
-        var follower = client.GetAsync<Person>(server.Url + "x");
+        var follower = client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(100);
 
         leaderCts.Cancel();
@@ -342,11 +342,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var leader = client.GetAsync<Person>(server.Url + "x");
+        var leader = client.GetFullAsync<Person>(server.Url + "x");
         await WaitUntilAsync(() => server.Received.Count == 1);
 
         // 领导者慢，跟随者的总预算先到：不能挂在原地无限等，按统一错误模型报「总预算耗尽」。
-        var follower = client.GetAsync<Person>(
+        var follower = client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Resilience.TotalTimeout = TimeSpan.FromMilliseconds(100));
 
@@ -381,11 +381,11 @@ public sealed partial class CacheTests
             return response;
         });
 
-        var leader = client.GetAsync<Person>(server.Url + "x");
+        var leader = client.GetFullAsync<Person>(server.Url + "x");
         await WaitUntilAsync(() => server.Received.Count == 1);
 
         // 跟随者有总预算：等待被领导者失败唤醒时，不能把「领导者取消」误报成本次请求的总预算耗尽。
-        var follower = client.GetAsync<Person>(
+        var follower = client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Resilience.TotalTimeout = TimeSpan.FromSeconds(1));
         await Task.Delay(150);

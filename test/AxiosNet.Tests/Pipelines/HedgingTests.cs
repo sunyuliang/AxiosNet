@@ -474,7 +474,7 @@ public sealed class HedgingTests
             });
 
         // 泛型入口会预造响应对象：两条分支不能共用一个实例，但也不该因此放弃对冲。
-        var response = await client.GetAsync<BranchPayload>("x");
+        var response = await client.GetFullAsync<BranchPayload>("x");
 
         Assert.Equal(7, Assert.IsType<BranchPayload>(response.Data).Branch);
         Assert.Equal(2, server.Received.Count);
@@ -519,7 +519,7 @@ public sealed class HedgingTests
             }
             });
 
-        var response = await client.GetAsync<BranchPayload>("x");
+        var response = await client.GetFullAsync<BranchPayload>("x");
 
         Assert.Equal(200, response.Status);
         Assert.Equal(2, server.Received.Count);

@@ -15,7 +15,7 @@ public sealed class BasicAuthExample : IExample
     {
         SampleConsole.Section(Number, Title);
 
-        var response = await Axios.GetAsync<JsonElement>("secure", c =>
+        var response = await Axios.GetFullAsync<JsonElement>("secure", c =>
         {
             c.BaseAddress = context.BaseUrl;
             c.Transport.Auth = AxiosCredential.Basic("user", "pass");

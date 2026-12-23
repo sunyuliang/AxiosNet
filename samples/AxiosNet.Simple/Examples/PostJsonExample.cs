@@ -16,7 +16,7 @@ public sealed class PostJsonExample : IExample
 
         var payload = new User(0, "bob", 30, true, 99.5, new Address("Beijing", "100000"), new[] { "dev" });
 
-        var response = await Axios.PostAsync<User>(context.BaseUrl + "echo", payload);
-        Console.WriteLine($"  {response.Status} -> {SampleConsole.Pretty(response.Data)}");
+        var echoed = await Axios.PostAsync<User>(context.BaseUrl + "echo", payload);
+        Console.WriteLine($"  {SampleConsole.Pretty(echoed)}");
     }
 }

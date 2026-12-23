@@ -15,7 +15,8 @@ public sealed class StaticFacadeExample : IExample
     {
         SampleConsole.Section(Number, Title);
 
-        var response = await Axios.GetAsync<JsonElement>(context.BaseUrl);
+        // 要状态码 / 响应头用 GetFullAsync；只要正文用 GetAsync<T>（直接得到正文）。
+        var response = await Axios.GetFullAsync<JsonElement>(context.BaseUrl);
         Console.WriteLine($"  status = {response.Status} {response.StatusText}");
         Console.WriteLine($"  data   = {SampleConsole.Pretty(response.Data)}");
 
@@ -24,7 +25,7 @@ public sealed class StaticFacadeExample : IExample
         var beforeReset = await Axios.GetAsync<Dictionary<string, string>>(context.BaseUrl + "headers");
         Axios.Reset();
         var afterReset = await Axios.GetAsync<Dictionary<string, string>>(context.BaseUrl + "headers");
-        Console.WriteLine($"  默认头 X-Demo：Reset 前 = {beforeReset.Data!["x-demo"]}，"
-            + $"Reset 后 = {(afterReset.Data!.TryGetValue("x-demo", out var value) ? value : "（已清空）")}");
+        Console.WriteLine($"  默认头 X-Demo：Reset 前 = {beforeReset["x-demo"]}，"
+            + $"Reset 后 = {(afterReset.TryGetValue("x-demo", out var value) ? value : "（已清空）")}");
     }
 }

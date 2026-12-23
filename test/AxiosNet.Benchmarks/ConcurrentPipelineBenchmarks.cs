@@ -67,7 +67,7 @@ public class ConcurrentPipelineBenchmarks
         var pending = new Task<AxiosResponse<string>>[Concurrency];
         for (var i = 0; i < pending.Length; i++)
         {
-            pending[i] = _axios.GetAsync<string>("users/1");
+            pending[i] = _axios.GetFullAsync<string>("users/1");
         }
 
         var responses = await Task.WhenAll(pending).ConfigureAwait(false);

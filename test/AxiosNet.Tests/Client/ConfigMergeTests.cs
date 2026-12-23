@@ -406,12 +406,12 @@ public sealed class ConfigMergeTests
         });
 
         // 实例默认上限对 4KB 响应生效（声明了长度 → 读正文前就拒绝）
-        var blocked = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(server.Url + "file"));
+        var blocked = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(server.Url + "file"));
         Assert.Equal(AxiosException.ErrBadResponse, blocked.Code);
 
         // 按请求显式设 null 必须清掉它：这条路径完全依赖 MaxResponseBytesSet，
         // 一旦合并退化成「null 即未设置」，这里会继续被实例默认拦住。
-        var response = await client.GetAsync<byte[]>(server.Url + "file", c => c.Limits.MaxResponseBytes = null);
+        var response = await client.GetFullAsync<byte[]>(server.Url + "file", c => c.Limits.MaxResponseBytes = null);
 
         Assert.Equal(payload.Length, response.Data!.Length);
     }
@@ -453,7 +453,7 @@ public sealed class ConfigMergeTests
         });
 
         var stopwatch = Stopwatch.StartNew();
-        var response = await client.GetAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = null);
+        var response = await client.GetFullAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = null);
         stopwatch.Stop();
 
         Assert.Equal(size, response.Data!.Length);

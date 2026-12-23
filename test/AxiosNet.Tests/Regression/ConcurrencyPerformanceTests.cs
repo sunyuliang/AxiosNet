@@ -248,7 +248,7 @@ public sealed class ConcurrencyPerformanceTests
     private static Func<string, CancellationToken, Task> SendAxiosAsync(AxiosClient client)
         => async (url, token) =>
         {
-            var response = await client.GetAsync<string>(url, token).ConfigureAwait(false);
+            var response = await client.GetFullAsync<string>(url, token).ConfigureAwait(false);
             if (response.Status != 200 || response.Data is null)
             {
                 throw new InvalidOperationException($"AxiosNet 响应异常：status={response.Status}。");
@@ -258,7 +258,7 @@ public sealed class ConcurrencyPerformanceTests
     private static Func<string, CancellationToken, Task> SendHttpAsync(HttpClient client)
         => async (url, token) =>
         {
-            // 与 GetAsync<string> 对等的工作量：拿到响应并把正文读成字符串。
+            // 与 GetFullAsync<string> 对等的工作量：拿到响应并把正文读成字符串。
             var text = await client.GetStringAsync(url, token).ConfigureAwait(false);
             if (text.Length == 0)
             {

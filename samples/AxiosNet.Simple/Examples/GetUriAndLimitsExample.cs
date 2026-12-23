@@ -62,7 +62,7 @@ public sealed class GetUriAndLimitsExample : IExample
         }
 
         // 4) 对照：默认 MaxRedirects = 5，会跟到 /users/1
-        var followed = await http.GetAsync<string>("redirect", c => c.ResponseType = ResponseType.Text);
+        var followed = await http.GetFullAsync<string>("redirect", c => c.ResponseType = ResponseType.Text);
         Console.WriteLine($"  默认跟随重定向: status={followed.Status}");
     }
 }

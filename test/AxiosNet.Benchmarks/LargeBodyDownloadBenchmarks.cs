@@ -63,7 +63,7 @@ public class LargeBodyDownloadBenchmarks
     [Benchmark]
     public async Task<int> AxiosNet_Download_Buffered()
     {
-        var response = await _axios.GetAsync<byte[]>(_url).ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<byte[]>(_url).ConfigureAwait(false);
         return response.Data!.Length;
     }
 
@@ -79,7 +79,7 @@ public class LargeBodyDownloadBenchmarks
     [Benchmark]
     public async Task AxiosNet_Download_Stream()
     {
-        var response = await _axios.GetAsync<Stream>(_url).ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<Stream>(_url).ConfigureAwait(false);
         await using var stream = response.Data!;
         await stream.CopyToAsync(Stream.Null).ConfigureAwait(false);
     }

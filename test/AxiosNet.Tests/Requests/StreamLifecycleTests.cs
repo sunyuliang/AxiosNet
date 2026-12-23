@@ -112,7 +112,7 @@ public sealed class StreamLifecycleTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static WeakReference AcquireAndAbandon(AxiosClient client, string url)
     {
-        var response = client.GetAsync<Stream>(url).GetAwaiter().GetResult();
+        var response = client.GetFullAsync<Stream>(url).GetAwaiter().GetResult();
         return new WeakReference(response.Data);
     }
 }

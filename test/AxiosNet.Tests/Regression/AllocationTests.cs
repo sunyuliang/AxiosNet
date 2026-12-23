@@ -175,7 +175,7 @@ public sealed class AllocationTests
         using var cts = new CancellationTokenSource();
         var buffer = new byte[131072];
 
-        var response = await client.GetAsync<Stream>("http://localhost/big");
+        var response = await client.GetFullAsync<Stream>("http://localhost/big");
         using var stream = response.Data!;
 
         long total = 0;
@@ -216,7 +216,7 @@ public sealed class AllocationTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: new byte[size], ContentType: "application/octet-stream"));
 
         using var client = new AxiosClient();
-        var response = await client.GetAsync<Stream>(server.Url + "file");
+        var response = await client.GetFullAsync<Stream>(server.Url + "file");
         await using var stream = response.Data!;
 
         using var first = new CancellationTokenSource();
@@ -276,8 +276,8 @@ public sealed class AllocationTests
 
         // 测量窗口内必须同步推进：await 会引入测试自己的分配。
 #pragma warning disable xUnit1031
-        void Read() => _ = client.GetAsync<List<JsonNode>>("http://localhost/json").GetAwaiter().GetResult();
-        var sample = client.GetAsync<List<JsonNode>>("http://localhost/json").GetAwaiter().GetResult();
+        void Read() => _ = client.GetFullAsync<List<JsonNode>>("http://localhost/json").GetAwaiter().GetResult();
+        var sample = client.GetFullAsync<List<JsonNode>>("http://localhost/json").GetAwaiter().GetResult();
 #pragma warning restore xUnit1031
 
         Assert.True(sample.Data!.Count > 0, "JSON 没有反序列化成对象图，这条用例测不到被测路径。");
@@ -869,7 +869,7 @@ public sealed class AllocationTests
     /// <summary>以 arraybuffer 同步读整个响应并校验长度；同步阻塞等待避免 await 基础设施噪声。</summary>
     private static byte[] ReadDeclaredPayload(AxiosClient client, int expected)
     {
-        var response = client.GetAsync<byte[]>(
+        var response = client.GetFullAsync<byte[]>(
             "http://localhost/big",
             c => c.ResponseType = ResponseType.ArrayBuffer).GetAwaiter().GetResult();
         Assert.Equal(expected, response.Data!.Length);

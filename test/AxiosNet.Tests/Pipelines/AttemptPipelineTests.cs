@@ -566,7 +566,7 @@ public sealed class AttemptPipelineTests
     {
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>("http://127.0.0.1:1/never", c => c.ShortCircuit = new AxiosShortCircuit
+        var response = await client.GetFullAsync<string>("http://127.0.0.1:1/never", c => c.ShortCircuit = new AxiosShortCircuit
         {
             Body = TestJson.Bytes(new { ok = true }),
             ContentType = "application/json; charset=utf-8"

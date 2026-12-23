@@ -15,7 +15,7 @@ public sealed class ParamsSerializationExample : IExample
     {
         SampleConsole.Section(Number, Title);
 
-        var response = await Axios.GetAsync<JsonElement>(context.BaseUrl + "search?fixed=1", c =>
+        var response = await Axios.GetFullAsync<JsonElement>(context.BaseUrl + "search?fixed=1", c =>
             c.Params = new
             {
                 q = "hello world",

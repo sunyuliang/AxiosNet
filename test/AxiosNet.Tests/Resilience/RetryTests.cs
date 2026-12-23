@@ -406,7 +406,7 @@ public sealed class RetryTests
             });
 
         // 必须走泛型入口：它把同一个响应对象交给后续尝试就地填充，才存在「回调外读到下一次的值」的问题
-        var response = await client.GetAsync<Dictionary<string, object>>(server.Url + "x");
+        var response = await client.GetFullAsync<Dictionary<string, object>>(server.Url + "x");
         Assert.Equal(200, response.Status);
 
         // 回调结束后 Response 已被第 2 次尝试改写成 200，但 StatusCode 是构造时的快照，仍记着「那一次失败是 503」。

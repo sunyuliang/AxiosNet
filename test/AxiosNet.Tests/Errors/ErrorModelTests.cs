@@ -82,7 +82,7 @@ public sealed class ErrorModelTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url + "missing"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url + "missing"));
 
         Assert.Equal(AxiosException.ErrBadRequest, ex.Code);
         Assert.Equal(404, ex.Status);
@@ -97,7 +97,7 @@ public sealed class ErrorModelTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url + "x"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url + "x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
@@ -109,7 +109,7 @@ public sealed class ErrorModelTests
             new TestResponse(Body: Encoding.UTF8.GetBytes("not-json"), ContentType: "text/plain; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url));
 
         Assert.Equal("ERR_BAD_RESPONSE", ex.Code);
     }
@@ -127,7 +127,7 @@ public sealed class ErrorModelTests
             "application/json; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.NotNull(ex.Response);
@@ -180,7 +180,7 @@ public sealed class ErrorModelTests
             ContentType: "application/json; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url));
 
         // 状态码被拒绝时按宽松口径解析：体里没有 Name / Age，得到的是默认实例而不是 null。
         var data = Assert.IsType<Person>(ex.Response!.Data);
@@ -404,7 +404,7 @@ public sealed class ErrorModelTests
             ContentType: "text/plain; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("'Person'", ex.Message);
@@ -420,7 +420,7 @@ public sealed class ErrorModelTests
             ContentType: "application/json; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<dynamic>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<dynamic>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("dynamic JSON", ex.Message);
@@ -680,7 +680,7 @@ public sealed class ErrorModelTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Stream>(server.Url + "x", c => c.ResponseType = ResponseType.Text));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Stream>(server.Url + "x", c => c.ResponseType = ResponseType.Text));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("Stream", ex.Message);
@@ -692,7 +692,7 @@ public sealed class ErrorModelTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Stream>(server.Url + "x", c => c.ResponseType = ResponseType.ArrayBuffer));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Stream>(server.Url + "x", c => c.ResponseType = ResponseType.ArrayBuffer));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.Contains("Stream", ex.Message);
@@ -705,7 +705,7 @@ public sealed class ErrorModelTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
         using var client = new AxiosClient();
 
-        await using var stream = (await client.GetAsync<Stream>(server.Url + "x")).Data!;
+        await using var stream = (await client.GetFullAsync<Stream>(server.Url + "x")).Data!;
 
         using var reader = new StreamReader(stream);
         Assert.Equal("{\"ok\":true}", await reader.ReadToEndAsync());

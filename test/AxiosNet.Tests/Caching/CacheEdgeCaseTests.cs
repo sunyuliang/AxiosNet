@@ -47,8 +47,8 @@ public sealed class CacheEdgeCaseTests
         });
         var url = server.Url + "hook";
 
-        var leader = client.GetAsync<Person>(url);
-        var follower = client.GetAsync<Person>(url);
+        var leader = client.GetFullAsync<Person>(url);
+        var follower = client.GetFullAsync<Person>(url);
 
         await Assert.ThrowsAnyAsync<AxiosException>(() => leader.WaitAsync(TimeSpan.FromSeconds(5)));
         var response = await follower.WaitAsync(TimeSpan.FromSeconds(5));
@@ -84,7 +84,7 @@ public sealed class CacheEdgeCaseTests
                 : response);
 
         var url = server.Url + "swapped";
-        var requests = Enumerable.Range(0, 4).Select(_ => client.GetAsync<Person>(url)).ToArray();
+        var requests = Enumerable.Range(0, 4).Select(_ => client.GetFullAsync<Person>(url)).ToArray();
         await WaitUntilAsync(() => server.Received.Count == 1);
         await Task.Delay(100);
         release.SetResult(true);
@@ -107,11 +107,11 @@ public sealed class CacheEdgeCaseTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
         var url = server.Url + "store-after-cancel";
 
-        var leader = client.GetAsync<Person>(url);
+        var leader = client.GetFullAsync<Person>(url);
         await WaitUntilAsync(() => server.Received.Count == 1);
 
         using var followerCts = new CancellationTokenSource();
-        var follower = client.GetAsync<Person>(url, config => config.CancellationToken = followerCts.Token);
+        var follower = client.GetFullAsync<Person>(url, config => config.CancellationToken = followerCts.Token);
         await Task.Delay(80);
         followerCts.Cancel();
 
@@ -122,7 +122,7 @@ public sealed class CacheEdgeCaseTests
         await leader.WaitAsync(TimeSpan.FromSeconds(5));
 
         // 跟随者退出不影响领导者落库：第三次请求直接命中。
-        var third = await client.GetAsync<Person>(url);
+        var third = await client.GetFullAsync<Person>(url);
         Assert.Equal("ada", third.Data!.Name);
         Assert.Null(third.Request);
         Assert.Single(server.Received);
@@ -143,7 +143,7 @@ public sealed class CacheEdgeCaseTests
         });
         var url = server.Url + "write-failure";
 
-        var requests = Enumerable.Range(0, 3).Select(_ => client.GetAsync<Person>(url)).ToArray();
+        var requests = Enumerable.Range(0, 3).Select(_ => client.GetFullAsync<Person>(url)).ToArray();
         await Task.Delay(150);
         release.SetResult(true);
 
@@ -179,7 +179,7 @@ public sealed class CacheEdgeCaseTests
         var url = server.Url + "transform-on-hit";
 
         await client.GetAsync(url);
-        var response = await client.GetAsync<Person>(url, config => config.Serialization.TransformResponse.Add(
+        var response = await client.GetFullAsync<Person>(url, config => config.Serialization.TransformResponse.Add(
             (data, _) => data is Person person ? new Person(person.Name.ToUpperInvariant(), person.Age) : data));
 
         Assert.Equal("ADA", response.Data!.Name);
@@ -211,11 +211,11 @@ public sealed class CacheEdgeCaseTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
         var url = server.Url + "bytes-on-hit";
 
-        var first = await client.GetAsync<byte[]>(url);
+        var first = await client.GetFullAsync<byte[]>(url);
         first.Data![0] = (byte)'X';
 
         // 调用方改写拿到的字节数组，不能污染缓存里的那一份。
-        var second = await client.GetAsync<byte[]>(url);
+        var second = await client.GetFullAsync<byte[]>(url);
 
         Assert.Equal((byte)'{', second.Data![0]);
         Assert.Single(server.Received);
@@ -359,7 +359,7 @@ public sealed class CacheEdgeCaseTests
         });
 
         // 存储自己抛的取消（调用方没取消）只表示缓存不可用：照常发请求。
-        var response = await client.GetAsync<Person>(server.Url + "store-self-cancel");
+        var response = await client.GetFullAsync<Person>(server.Url + "store-self-cancel");
 
         Assert.Equal("ada", response.Data!.Name);
         Assert.Single(server.Received);
@@ -398,7 +398,7 @@ public sealed class CacheEdgeCaseTests
         var receivedBefore = server.Received.Count;
 
         var stopwatch = Stopwatch.StartNew();
-        var response = await client.GetAsync<Person>(url).WaitAsync(liveness);
+        var response = await client.GetFullAsync<Person>(url).WaitAsync(liveness);
         stopwatch.Stop();
 
         // 写入受剩余总预算约束：存储比 StoreTimeout 还慢时也不能把响应拖过预算。
@@ -410,7 +410,7 @@ public sealed class CacheEdgeCaseTests
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), $"落库拖住了响应：{stopwatch.Elapsed}（预算 {budget}，存储延迟 {storeDelay}）。");
 
         // 这次没落库：下一次仍旧发请求。
-        await client.GetAsync<Person>(url).WaitAsync(liveness);
+        await client.GetFullAsync<Person>(url).WaitAsync(liveness);
         Assert.Equal(receivedBefore + 2, server.Received.Count);
     }
 
@@ -428,8 +428,8 @@ public sealed class CacheEdgeCaseTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
         var url = server.Url + "redirect/redirect";
 
-        var first = await client.GetAsync<Person>(url);
-        var second = await client.GetAsync<Person>(url);
+        var first = await client.GetFullAsync<Person>(url);
+        var second = await client.GetFullAsync<Person>(url);
 
         Assert.Equal("ada", first.Data!.Name);
         Assert.Equal("ada", second.Data!.Name);

@@ -201,7 +201,7 @@ public sealed class BindingAttributesTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("alice", 1)));
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        await client.GetAsync<Person>("items", config =>
+        await client.GetFullAsync<Person>("items", config =>
         {
             config.Params = new { tags = new[] { "a", "b" } };
             config.Serialization.CollectionFormat = AxiosCollectionFormat.Pipes;
@@ -209,7 +209,7 @@ public sealed class BindingAttributesTests
 
         Assert.Equal("tags=a|b", Uri.UnescapeDataString(Assert.Single(server.Received).Query ?? string.Empty));
 
-        await client.GetAsync<Person>("items", config =>
+        await client.GetFullAsync<Person>("items", config =>
         {
             config.Params = new { tags = new[] { "a", "b" } };
             config.Serialization.CollectionFormat = AxiosCollectionFormat.Ssv;

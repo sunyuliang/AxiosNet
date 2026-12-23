@@ -35,7 +35,7 @@ public sealed class StreamingTests
             return response;
         });
 
-        var response = await client.GetAsync<Stream>(server.Url + "stream");
+        var response = await client.GetFullAsync<Stream>(server.Url + "stream");
 
         Assert.Equal(200, response.Status);
         Assert.Null(response.Data);
@@ -100,10 +100,10 @@ public sealed class StreamingTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
         using var client = new AxiosClient();
 
-        // responseType: stream 的正文是 Stream(<Stream>)，GetAsync<byte[]> 的转换必然失败。
+        // responseType: stream 的正文是 Stream(<Stream>)，GetFullAsync<byte[]> 的转换必然失败。
         // 此时响应交不到调用方手里，正文必须由库释放 —— 否则租约永不归还（之前 ActiveLeases 停在 1）。
         var ex = await Assert.ThrowsAsync<AxiosException>(
-            () => client.GetAsync<byte[]>(server.Url, c => c.ResponseType = ResponseType.Stream));
+            () => client.GetFullAsync<byte[]>(server.Url, c => c.ResponseType = ResponseType.Stream));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
 
@@ -118,7 +118,7 @@ public sealed class StreamingTests
         using var client = new AxiosClient();
 
         await Assert.ThrowsAsync<AxiosException>(
-            () => client.GetAsync<byte[]>(server.Url, c => c.ResponseType = ResponseType.Stream));
+            () => client.GetFullAsync<byte[]>(server.Url, c => c.ResponseType = ResponseType.Stream));
 
         var response = await client.GetAsync(server.Url);
         Assert.Equal(200, response.Status);
@@ -140,7 +140,7 @@ public sealed class StreamingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "truncated");
+        var response = await client.GetFullAsync<Stream>(server.Url + "truncated");
         await using var stream = response.Data!;
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() => stream.CopyToAsync(Stream.Null));
@@ -161,7 +161,7 @@ public sealed class StreamingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "truncated", c => c.Timeout = TimeSpan.Zero);
+        var response = await client.GetFullAsync<Stream>(server.Url + "truncated", c => c.Timeout = TimeSpan.Zero);
         await using var stream = response.Data!;
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() => stream.CopyToAsync(Stream.Null));
@@ -183,7 +183,7 @@ public sealed class StreamingTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: payload, ContentType: "application/octet-stream"));
 
         var client = new AxiosClient();
-        var response = await client.GetAsync<Stream>(server.Url + "file");
+        var response = await client.GetFullAsync<Stream>(server.Url + "file");
         var stream = response.Data!;
 
         // 响应头已经拿到、正文还在调用方手里：此时关闭客户端不应打断这次下载。
@@ -218,7 +218,7 @@ public sealed class StreamingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "file");
+        var response = await client.GetFullAsync<Stream>(server.Url + "file");
         await using (var stream = response.Data!)
         {
             await stream.CopyToAsync(Stream.Null);
@@ -227,7 +227,7 @@ public sealed class StreamingTests
         Assert.All(client.Pool!.GetStatistics().Endpoints, e => Assert.Equal(0, e.ActiveLeases));
 
         // 正文读尽后连接是干净的，下一次请求应当复用它
-        var next = await client.GetAsync<JsonElement>(server.Url + "next");
+        var next = await client.GetFullAsync<JsonElement>(server.Url + "next");
         Assert.Equal(200, next.Status);
         Assert.Equal(1, server.TotalConnections);
     }
@@ -241,7 +241,7 @@ public sealed class StreamingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "file");
+        var response = await client.GetFullAsync<Stream>(server.Url + "file");
         var stream = response.Data!;
         var buffer = new byte[1];
 
@@ -253,7 +253,7 @@ public sealed class StreamingTests
         Assert.All(client.Pool!.GetStatistics().Endpoints, e => Assert.Equal(0, e.ActiveLeases));
 
         // 池仍然可用（读了一半的连接会被传输层丢弃，但下一次请求必须成功）
-        var next = await client.GetAsync<JsonElement>(server.Url + "next");
+        var next = await client.GetFullAsync<JsonElement>(server.Url + "next");
         Assert.Equal(200, next.Status);
     }
 

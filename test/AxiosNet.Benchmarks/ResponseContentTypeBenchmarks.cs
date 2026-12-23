@@ -65,7 +65,7 @@ public class ResponseContentTypeBenchmarks
     [Benchmark]
     public async Task<BenchmarkPerson> EndToEnd_TypedJsonGet()
     {
-        var response = await _client.GetAsync<BenchmarkPerson>("http://bench.local/person").ConfigureAwait(false);
+        var response = await _client.GetFullAsync<BenchmarkPerson>("http://bench.local/person").ConfigureAwait(false);
         return response.Data!;
     }
 

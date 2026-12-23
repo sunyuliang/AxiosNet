@@ -147,7 +147,7 @@ public sealed class CompatBehaviorTests
     {
         var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.PostAsync<string>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.PostFullAsync<string>(
             "http://localhost:1/",
             new { value = 1 },
             config => config.Compression = AxiosCompression.Deflate));
@@ -267,7 +267,7 @@ public sealed class CompatBehaviorTests
 
         foreach (var policy in policies)
         {
-            var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<string>(
+            var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<string>(
                 "http://localhost:1/",
                 config =>
                 {

@@ -43,7 +43,7 @@ public class DynamicDeserializationBenchmarks
     [Benchmark(Baseline = true)]
     public async Task<string> Typed()
     {
-        var response = await _user.GetAsync<UserDto>("users/1").ConfigureAwait(false);
+        var response = await _user.GetFullAsync<UserDto>("users/1").ConfigureAwait(false);
         return response.Data!.Name;
     }
 
@@ -53,7 +53,7 @@ public class DynamicDeserializationBenchmarks
     {
         // 泛型实参写 object（= <dynamic> 的运行时形态）：判据是 dataType == typeof(object)，
         // 写 <dynamic> 只会在返回处多一次 DLR 转换，与图构建无关。
-        var response = await _user.GetAsync<object>("users/1").ConfigureAwait(false);
+        var response = await _user.GetFullAsync<object>("users/1").ConfigureAwait(false);
         return response.Data;
     }
 
@@ -69,7 +69,7 @@ public class DynamicDeserializationBenchmarks
     [Benchmark]
     public async Task<string> Dynamic_WithAccess()
     {
-        var response = await _user.GetAsync<dynamic>("users/1").ConfigureAwait(false);
+        var response = await _user.GetFullAsync<dynamic>("users/1").ConfigureAwait(false);
         dynamic data = response.Data!;
         string name = data.name;
         long id = data.id;
@@ -83,7 +83,7 @@ public class DynamicDeserializationBenchmarks
     [Benchmark]
     public async Task<object?> Dynamic_Wide()
     {
-        var response = await _wide.GetAsync<object>("users/1").ConfigureAwait(false);
+        var response = await _wide.GetFullAsync<object>("users/1").ConfigureAwait(false);
         return response.Data;
     }
 

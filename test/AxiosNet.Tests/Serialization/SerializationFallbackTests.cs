@@ -62,7 +62,7 @@ public sealed class SerializationFallbackTests
             Serialization = { TextEncoding = Encoding.Latin1 }
         });
 
-        var response = await client.PostAsync<string>(server.Url + "x", "café");
+        var response = await client.PostFullAsync<string>(server.Url + "x", "café");
 
         // 请求方向：按 Latin1 写出（é = 0xE9），不是 UTF-8 的两字节。
         var sent = server.Received[0].Body;

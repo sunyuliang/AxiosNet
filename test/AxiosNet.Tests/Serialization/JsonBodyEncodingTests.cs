@@ -22,7 +22,7 @@ public sealed class JsonBodyEncodingTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(200));
 
         using var client = new AxiosClient();
-        var response = await client.PostAsync<string>(server.Url + "x", new Person("ada", 36));
+        var response = await client.PostFullAsync<string>(server.Url + "x", new Person("ada", 36));
 
         var request = Assert.Single(server.Received);
         Assert.Equal("application/json", request.Headers["Content-Type"]);
@@ -36,7 +36,7 @@ public sealed class JsonBodyEncodingTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(200));
 
         using var client = new AxiosClient();
-        await client.PostAsync<string>(server.Url + "x", new Person("ada", 36), c =>
+        await client.PostFullAsync<string>(server.Url + "x", new Person("ada", 36), c =>
         {
             // 声明的 charset 优先于库默认的 UTF-8：正文必须按它编码，否则服务端解出乱码。
             c.ContentType = "application/json; charset=utf-16";
@@ -53,7 +53,7 @@ public sealed class JsonBodyEncodingTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(200));
 
         using var client = new AxiosClient();
-        await client.PostAsync<string>(server.Url + "x", new Person("ada", 36), c =>
+        await client.PostFullAsync<string>(server.Url + "x", new Person("ada", 36), c =>
         {
             // 显式编码仍由文本路径负责：头里要能看出正文是按什么编码写的。
             c.Serialization.TextEncoding = Encoding.UTF8;

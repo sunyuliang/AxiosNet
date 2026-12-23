@@ -23,7 +23,7 @@ public sealed class PostFormExample : IExample
         };
 
         // 默认是 AxiosContentType.Json（字典同样按 JSON 发送）；需要表单编码必须显式声明
-        var response = await Axios.PostAsync<JsonElement>(
+        var response = await Axios.PostFullAsync<JsonElement>(
             context.BaseUrl + "form", form, c => c.ContentType = AxiosContentType.FormUrlEncoded);
 
         Console.WriteLine($"  {response.Status} -> {SampleConsole.Pretty(response.Data)}");

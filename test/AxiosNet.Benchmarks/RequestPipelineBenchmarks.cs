@@ -54,7 +54,7 @@ public class RequestPipelineBenchmarks
     [Benchmark]
     public async Task<string?> AxiosNet_GetString()
     {
-        var response = await _axios.GetAsync<string>("users/1").ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<string>("users/1").ConfigureAwait(false);
         return response.Data;
     }
 
@@ -62,7 +62,7 @@ public class RequestPipelineBenchmarks
     [Benchmark]
     public async Task<int> AxiosNet_GetTyped()
     {
-        var response = await _axios.GetAsync<UserDto>("users/1").ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<UserDto>("users/1").ConfigureAwait(false);
         return response.Data!.Id;
     }
 
@@ -71,7 +71,7 @@ public class RequestPipelineBenchmarks
     public async Task<int> AxiosNet_PostJson()
     {
         var response = await _axios
-            .PostAsync<UserDto>("users", new { id = 1, name = "alice", tags = new[] { "admin", "user" } })
+            .PostFullAsync<UserDto>("users", new { id = 1, name = "alice", tags = new[] { "admin", "user" } })
             .ConfigureAwait(false);
         return response.Data!.Id;
     }

@@ -17,8 +17,8 @@ public sealed class ShortCircuitOwnershipTests
         var shortCircuit = new AxiosShortCircuit { Body = payload, ContentType = "application/json" };
         using var client = new AxiosClient();
 
-        var first = (await client.GetAsync<byte[]>("any", c => c.ShortCircuit = shortCircuit)).Data;
-        var second = (await client.GetAsync<byte[]>("any", c => c.ShortCircuit = shortCircuit)).Data;
+        var first = (await client.GetFullAsync<byte[]>("any", c => c.ShortCircuit = shortCircuit)).Data;
+        var second = (await client.GetFullAsync<byte[]>("any", c => c.ShortCircuit = shortCircuit)).Data;
 
         Assert.NotNull(first);
         Assert.NotNull(second);
@@ -39,8 +39,8 @@ public sealed class ShortCircuitOwnershipTests
         var shortCircuit = new AxiosShortCircuit { Body = payload, ContentType = "text/plain" };
         using var client = new AxiosClient();
 
-        var firstResponse = await client.GetAsync<Stream>("any", c => c.ShortCircuit = shortCircuit);
-        var secondResponse = await client.GetAsync<Stream>("any", c => c.ShortCircuit = shortCircuit);
+        var firstResponse = await client.GetFullAsync<Stream>("any", c => c.ShortCircuit = shortCircuit);
+        var secondResponse = await client.GetFullAsync<Stream>("any", c => c.ShortCircuit = shortCircuit);
 
         var first = firstResponse.Data;
         var second = secondResponse.Data;
@@ -67,8 +67,8 @@ public sealed class ShortCircuitOwnershipTests
         var shortCircuit = AxiosShortCircuit.From(stub);
         using var client = new AxiosClient();
 
-        var first = (await client.GetAsync<List<string>>("any", c => c.ShortCircuit = shortCircuit)).Data;
-        var second = (await client.GetAsync<List<string>>("any", c => c.ShortCircuit = shortCircuit)).Data;
+        var first = (await client.GetFullAsync<List<string>>("any", c => c.ShortCircuit = shortCircuit)).Data;
+        var second = (await client.GetFullAsync<List<string>>("any", c => c.ShortCircuit = shortCircuit)).Data;
 
         Assert.Same(stub, first);
         Assert.Same(stub, second);

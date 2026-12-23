@@ -10,145 +10,217 @@ public sealed partial class AxiosClient
     public Task<AxiosResponse> GetAsync(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Get, configure, cancellationToken), null);
 
-    /// <summary>对应 axios.get，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> GetAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.get，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> GetFullAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Get, configure, cancellationToken));
+
+    /// <summary>对应 axios.get，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>GetFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> GetAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Get, configure, cancellationToken));
 
     /// <summary>GET 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
     public Task<AxiosResponse> GetAsync(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Get, configure, cancellationToken, query: query, queryProvided: true), null);
 
-    /// <summary>GET 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
-    public Task<AxiosResponse<T>> GetAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>GET 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> GetFullAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Get, configure, cancellationToken, query: query, queryProvided: true));
+
+    /// <summary>GET 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>GetFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> GetAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Get, configure, cancellationToken, query: query, queryProvided: true));
 
     /// <summary>对应 axios.get，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> GetAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Get), null);
 
-    /// <summary>对应 axios.get，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> GetAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.get，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> GetFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Get));
+
+    /// <summary>对应 axios.get，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>GetFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> GetAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Get));
 
     /// <summary>对应 axios.delete，返回非泛型响应。</summary>
     public Task<AxiosResponse> DeleteAsync(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Delete, configure, cancellationToken), null);
 
-    /// <summary>对应 axios.delete，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> DeleteAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.delete，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> DeleteFullAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Delete, configure, cancellationToken));
+
+    /// <summary>对应 axios.delete，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>DeleteFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> DeleteAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Delete, configure, cancellationToken));
 
     /// <summary>DELETE 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
     public Task<AxiosResponse> DeleteAsync(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Delete, configure, cancellationToken, query: query, queryProvided: true), null);
 
-    /// <summary>DELETE 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
-    public Task<AxiosResponse<T>> DeleteAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>DELETE 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> DeleteFullAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Delete, configure, cancellationToken, query: query, queryProvided: true));
+
+    /// <summary>DELETE 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>DeleteFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> DeleteAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Delete, configure, cancellationToken, query: query, queryProvided: true));
 
     /// <summary>对应 axios.delete，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> DeleteAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Delete), null);
 
-    /// <summary>对应 axios.delete，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> DeleteAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.delete，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> DeleteFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Delete));
+
+    /// <summary>对应 axios.delete，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>DeleteFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> DeleteAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Delete));
 
     /// <summary>对应 axios.head，返回非泛型响应。</summary>
     public Task<AxiosResponse> HeadAsync(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Head, configure, cancellationToken, suppressBody: true), null);
 
-    /// <summary>对应 axios.head，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> HeadAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.head，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> HeadFullAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Head, configure, cancellationToken, suppressBody: true));
+
+    /// <summary>对应 axios.head，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>HeadFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> HeadAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Head, configure, cancellationToken, suppressBody: true));
 
     /// <summary>HEAD 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
     public Task<AxiosResponse> HeadAsync(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Head, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true), null);
 
-    /// <summary>HEAD 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
-    public Task<AxiosResponse<T>> HeadAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>HEAD 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> HeadFullAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Head, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true));
+
+    /// <summary>HEAD 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>HeadFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> HeadAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Head, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true));
 
     /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> HeadAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Head, suppressBody: true), null);
 
-    /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> HeadAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> HeadFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Head, suppressBody: true));
+
+    /// <summary>对应 axios.head，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>HeadFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> HeadAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Head, suppressBody: true));
 
     /// <summary>对应 axios.options，返回非泛型响应。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Options, configure, cancellationToken, suppressBody: true), null);
 
-    /// <summary>对应 axios.options，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> OptionsAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.options，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> OptionsFullAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Options, configure, cancellationToken, suppressBody: true));
+
+    /// <summary>对应 axios.options，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>OptionsFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> OptionsAsync<T>(string url, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Options, configure, cancellationToken, suppressBody: true));
 
     /// <summary>OPTIONS 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Options, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true), null);
 
-    /// <summary>OPTIONS 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。</summary>
-    public Task<AxiosResponse<T>> OptionsAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>OPTIONS 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> OptionsFullAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Options, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true));
+
+    /// <summary>OPTIONS 携带查询参数：query 收匿名对象 / 字典 / 查询串，展平与转义规则同 <see cref="AxiosConfig.Params"/>。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>OptionsFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> OptionsAsync<T>(string url, object? query, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Options, configure, cancellationToken, query: query, queryProvided: true, suppressBody: true));
 
     /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Options, suppressBody: true), null);
 
-    /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> OptionsAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> OptionsFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Options, suppressBody: true));
+
+    /// <summary>对应 axios.options，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>OptionsFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> OptionsAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Options, suppressBody: true));
 
     /// <summary>对应 axios.post 携带请求体，返回非泛型响应。</summary>
     public Task<AxiosResponse> PostAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios.post 携带请求体，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PostAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.post 携带请求体，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PostFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios.post 携带请求体，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PostFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PostAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true));
 
     /// <summary>对应 axios.post，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> PostAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Post), null);
 
-    /// <summary>对应 axios.post，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PostAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.post，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PostFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Post));
+
+    /// <summary>对应 axios.post，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PostFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PostAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Post));
 
     /// <summary>对应 axios.put 携带请求体，返回非泛型响应。</summary>
     public Task<AxiosResponse> PutAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios.put 携带请求体，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PutAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.put 携带请求体，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PutFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios.put 携带请求体，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PutFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PutAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true));
 
     /// <summary>对应 axios.put，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> PutAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, HttpMethod.Put), null);
 
-    /// <summary>对应 axios.put，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PutAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.put，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PutFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, HttpMethod.Put));
+
+    /// <summary>对应 axios.put，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PutFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PutAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, HttpMethod.Put));
 
     /// <summary>对应 axios.patch 携带请求体，返回非泛型响应。</summary>
     public Task<AxiosResponse> PatchAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(Shortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios.patch 携带请求体，Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PatchAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios.patch 携带请求体，返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PatchFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(Shortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios.patch 携带请求体，只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PatchFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PatchAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(Shortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true));
 
     /// <summary>对应 axios.patch，用调用方传入的配置发送（url / method 以参数为准），返回非泛型响应。</summary>
     public Task<AxiosResponse> PatchAsync(string url, AxiosConfig config)
         => SendAsync(WithUrl(config, url, PlatformCompat.PatchMethod), null);
 
-    /// <summary>对应 axios.patch，用调用方传入的配置发送（url / method 以参数为准），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PatchAsync<T>(string url, AxiosConfig config)
+    /// <summary>对应 axios.patch，用调用方传入的配置发送（url / method 以参数为准），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PatchFullAsync<T>(string url, AxiosConfig config)
         => SendTypedAsync<T>(WithUrl(config, url, PlatformCompat.PatchMethod));
+
+    /// <summary>对应 axios.patch，用调用方传入的配置发送（url / method 以参数为准），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PatchFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PatchAsync<T>(string url, AxiosConfig config)
+        => SendDataAsync<T>(WithUrl(config, url, PlatformCompat.PatchMethod));
 
 // 表单快捷方法（对应 axios postForm / putForm / patchForm）
 
@@ -156,25 +228,37 @@ public sealed partial class AxiosClient
     public Task<AxiosResponse> PostFormAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(FormShortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios postForm。</summary>
-    public Task<AxiosResponse<T>> PostFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios postForm。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PostFormFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(FormShortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios postForm。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PostFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PostFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(FormShortcut(url, HttpMethod.Post, configure, cancellationToken, data, bodyProvided: true));
 
     /// <summary>对应 axios putForm。</summary>
     public Task<AxiosResponse> PutFormAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(FormShortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios putForm。</summary>
-    public Task<AxiosResponse<T>> PutFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios putForm。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PutFormFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(FormShortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios putForm。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PutFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PutFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(FormShortcut(url, HttpMethod.Put, configure, cancellationToken, data, bodyProvided: true));
 
     /// <summary>对应 axios patchForm。</summary>
     public Task<AxiosResponse> PatchFormAsync(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendAsync(FormShortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true), null);
 
-    /// <summary>对应 axios patchForm。</summary>
-    public Task<AxiosResponse<T>> PatchFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+    /// <summary>对应 axios patchForm。返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PatchFormFullAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
         => SendTypedAsync<T>(FormShortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true));
+
+    /// <summary>对应 axios patchForm。只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PatchFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PatchFormAsync<T>(string url, object? data = null, Action<AxiosConfig>? configure = null, CancellationToken cancellationToken = default)
+        => SendDataAsync<T>(FormShortcut(url, PlatformCompat.PatchMethod, configure, cancellationToken, data, bodyProvided: true));
 
 // CancellationToken 显式重载（令牌不再走 data 参数）。
 
@@ -182,81 +266,121 @@ public sealed partial class AxiosClient
     public Task<AxiosResponse> GetAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Get, null, cancellationToken, tokenProvided: true), null);
 
-    /// <summary>对应 axios.get 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.get 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> GetFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Get, null, cancellationToken, tokenProvided: true));
+
+    /// <summary>对应 axios.get 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>GetFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> GetAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Get, null, cancellationToken, tokenProvided: true));
 
     /// <summary>对应 axios.delete 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> DeleteAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Delete, null, cancellationToken, tokenProvided: true), null);
 
-    /// <summary>对应 axios.delete 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> DeleteAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.delete 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> DeleteFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Delete, null, cancellationToken, tokenProvided: true));
+
+    /// <summary>对应 axios.delete 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>DeleteFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> DeleteAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Delete, null, cancellationToken, tokenProvided: true));
 
     /// <summary>对应 axios.head 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> HeadAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Head, null, cancellationToken, tokenProvided: true, suppressBody: true), null);
 
-    /// <summary>对应 axios.head 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> HeadAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.head 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> HeadFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Head, null, cancellationToken, tokenProvided: true, suppressBody: true));
+
+    /// <summary>对应 axios.head 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>HeadFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> HeadAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Head, null, cancellationToken, tokenProvided: true, suppressBody: true));
 
     /// <summary>对应 axios.options 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> OptionsAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Options, null, cancellationToken, tokenProvided: true, suppressBody: true), null);
 
-    /// <summary>对应 axios.options 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> OptionsAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.options 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> OptionsFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Options, null, cancellationToken, tokenProvided: true, suppressBody: true));
+
+    /// <summary>对应 axios.options 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>OptionsFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> OptionsAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Options, null, cancellationToken, tokenProvided: true, suppressBody: true));
 
     /// <summary>对应 axios.post 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PostAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Post, null, cancellationToken, tokenProvided: true), null);
 
-    /// <summary>对应 axios.post 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PostAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.post 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PostFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Post, null, cancellationToken, tokenProvided: true));
+
+    /// <summary>对应 axios.post 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PostFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PostAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Post, null, cancellationToken, tokenProvided: true));
 
     /// <summary>对应 axios.put 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PutAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, HttpMethod.Put, null, cancellationToken, tokenProvided: true), null);
 
-    /// <summary>对应 axios.put 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PutAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.put 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PutFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, HttpMethod.Put, null, cancellationToken, tokenProvided: true));
+
+    /// <summary>对应 axios.put 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PutFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PutAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, HttpMethod.Put, null, cancellationToken, tokenProvided: true));
 
     /// <summary>对应 axios.patch 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PatchAsync(string url, CancellationToken cancellationToken)
         => SendAsync(Shortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, tokenProvided: true), null);
 
-    /// <summary>对应 axios.patch 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PatchAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.patch 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PatchFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(Shortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, tokenProvided: true));
+
+    /// <summary>对应 axios.patch 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PatchFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PatchAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(Shortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, tokenProvided: true));
 
     /// <summary>对应 axios.postForm 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PostFormAsync(string url, CancellationToken cancellationToken)
         => SendAsync(FormShortcut(url, HttpMethod.Post, null, cancellationToken, null, bodyProvided: true), null);
 
-    /// <summary>对应 axios.postForm 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PostFormAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.postForm 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PostFormFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(FormShortcut(url, HttpMethod.Post, null, cancellationToken, null, bodyProvided: true));
+
+    /// <summary>对应 axios.postForm 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PostFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PostFormAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(FormShortcut(url, HttpMethod.Post, null, cancellationToken, null, bodyProvided: true));
 
     /// <summary>对应 axios.putForm 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PutFormAsync(string url, CancellationToken cancellationToken)
         => SendAsync(FormShortcut(url, HttpMethod.Put, null, cancellationToken, null, bodyProvided: true), null);
 
-    /// <summary>对应 axios.putForm 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PutFormAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.putForm 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PutFormFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(FormShortcut(url, HttpMethod.Put, null, cancellationToken, null, bodyProvided: true));
+
+    /// <summary>对应 axios.putForm 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PutFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PutFormAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(FormShortcut(url, HttpMethod.Put, null, cancellationToken, null, bodyProvided: true));
 
     /// <summary>对应 axios.patchForm 的显式取消令牌重载（令牌不作请求体），返回非泛型响应。</summary>
     public Task<AxiosResponse> PatchFormAsync(string url, CancellationToken cancellationToken)
         => SendAsync(FormShortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, null, bodyProvided: true), null);
 
-    /// <summary>对应 axios.patchForm 的显式取消令牌重载（令牌不作请求体），Data 反序列化为 <typeparamref name="T"/>。</summary>
-    public Task<AxiosResponse<T>> PatchFormAsync<T>(string url, CancellationToken cancellationToken)
+    /// <summary>对应 axios.patchForm 的显式取消令牌重载（令牌不作请求体），返回完整响应（状态码 / 响应头 / 请求消息 / 正文），Data 反序列化为 <typeparamref name="T"/>。</summary>
+    public Task<AxiosResponse<T>> PatchFormFullAsync<T>(string url, CancellationToken cancellationToken)
         => SendTypedAsync<T>(FormShortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, null, bodyProvided: true));
+
+    /// <summary>对应 axios.patchForm 的显式取消令牌重载（令牌不作请求体），只交付正文：正文为空时返回 <c>default</c>，要完整响应用 <c>PatchFormFullAsync&lt;T&gt;</c>。</summary>
+    public Task<T> PatchFormAsync<T>(string url, CancellationToken cancellationToken)
+        => SendDataAsync<T>(FormShortcut(url, PlatformCompat.PatchMethod, null, cancellationToken, null, bodyProvided: true));
 
     /// <summary>表单快捷方法入口：默认 multipart/form-data，实例默认已是表单编码时保留实例值。</summary>
     private AxiosConfig FormShortcut(
@@ -268,6 +392,16 @@ public sealed partial class AxiosClient
         bool bodyProvided = false)
         => Shortcut(url, method, configure, cancellationToken, data, AxiosContentType.MultipartFormData, bodyProvided: bodyProvided);
 
+    /// <summary>按目标类型跑一次请求并交付正文；空正文返回 <c>default</c>。</summary>
+    /// <remarks>与 <see cref="SendTypedAsync{T}(AxiosConfig)"/> 各直接 await 管线一次，不互相转调：多一层 await 每请求多造一个 Task。</remarks>
+    private async Task<T> SendDataAsync<T>(AxiosConfig config)
+    {
+        // 响应对象按目标类型预先造好，由管线就地填充。
+        var typed = new AxiosResponse<T>();
+        var response = await SendAsyncCore(config, typeof(T), typed).ConfigureAwait(false);
+        return CompleteTyped(typed, response).Data!;
+    }
+
     /// <summary>按目标类型跑一次请求：预造强类型响应让管线就地填充；拦截器换掉响应对象时改走复制路径。</summary>
     /// <remarks>直接消费管线的 <c>ValueTask</c>（只 await 一次）：经公开入口会多一次 <c>AsTask()</c>，每请求多造一个 <see cref="Task{TResult}"/>。</remarks>
     private async Task<AxiosResponse<T>> SendTypedAsync<T>(AxiosConfig config)
@@ -275,7 +409,14 @@ public sealed partial class AxiosClient
         // 响应对象按目标类型预先造好，由管线就地填充。
         var typed = new AxiosResponse<T>();
         var response = await SendAsyncCore(config, typeof(T), typed).ConfigureAwait(false);
+        return CompleteTyped(typed, response);
+    }
 
+    /// <summary>把管线交回的响应收尾成 <typeparamref name="T"/> 响应：拦截器换对象时走复制，Data 类型不匹配时按错误模型释放正文并抛出。</summary>
+    /// <param name="typed">预造的强类型响应，管线就地填充的那份。</param>
+    /// <param name="response">管线实际交回的响应（拦截器可能换成了另一个对象）。</param>
+    private static AxiosResponse<T> CompleteTyped<T>(AxiosResponse<T> typed, AxiosResponse response)
+    {
         // 拦截器换掉了响应对象：走复制这条路径。
         if (!ReferenceEquals(response, typed))
         {

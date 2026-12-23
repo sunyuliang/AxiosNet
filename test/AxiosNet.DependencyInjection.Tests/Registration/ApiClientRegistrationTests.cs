@@ -244,7 +244,7 @@ public sealed class ApiClientRegistrationTests
         apiClient.Dispose();
 
         // 共享的 AxiosClient 单例不随门面释放，继续可用
-        var response = await provider.GetRequiredService<AxiosClient>().GetAsync<Person>("users/1");
+        var response = await provider.GetRequiredService<AxiosClient>().GetFullAsync<Person>("users/1");
 
         Assert.Equal(200, response.Status);
     }

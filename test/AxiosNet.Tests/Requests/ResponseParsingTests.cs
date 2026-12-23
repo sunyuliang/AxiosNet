@@ -25,7 +25,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "blank");
+        var response = await client.GetFullAsync<Person>(server.Url + "blank");
 
         // 与空 body 一致：进不到反序列化。
         Assert.Null(response.Data);
@@ -39,7 +39,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url + "blank");
+        var response = await client.GetFullAsync<dynamic>(server.Url + "blank");
 
         Assert.Null((object?)response.Data);
     }
@@ -64,7 +64,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "nbsp");
+        var response = await client.GetFullAsync<Person>(server.Url + "nbsp");
 
         Assert.Null(response.Data);
     }
@@ -77,7 +77,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<int?>(server.Url + "nbsp");
+        var response = await client.GetFullAsync<int?>(server.Url + "nbsp");
 
         Assert.Null(response.Data);
     }
@@ -90,7 +90,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Uri>(server.Url + "nbsp");
+        var response = await client.GetFullAsync<Uri>(server.Url + "nbsp");
 
         Assert.Null(response.Data);
     }
@@ -103,7 +103,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url + "nbsp");
+        var response = await client.GetFullAsync<dynamic>(server.Url + "nbsp");
 
         Assert.Null((object?)response.Data);
     }
@@ -116,7 +116,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "blank");
+        var response = await client.GetFullAsync<string>(server.Url + "blank");
 
         Assert.Equal("  \r\n", response.Data);
     }
@@ -128,7 +128,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<dynamic>(server.Url + "html"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<dynamic>(server.Url + "html"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
@@ -147,7 +147,7 @@ public sealed class ResponseParsingTests
 
         using (var client = new AxiosClient(pool: pool))
         {
-            await client.GetAsync<Person>(server.Url + "x");
+            await client.GetFullAsync<Person>(server.Url + "x");
         }
 
         Assert.Equal(1, pool.GetStatistics().EndpointCount);
@@ -172,7 +172,7 @@ public sealed class ResponseParsingTests
 
         using (var client = new AxiosClient(pool: pool))
         {
-            await client.GetAsync<Person>(server.Url + "x");
+            await client.GetFullAsync<Person>(server.Url + "x");
         }
 
         Assert.Equal(1, pool.EvictIdleEndpoints());
@@ -190,7 +190,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "bom");
+        var response = await client.GetFullAsync<Person>(server.Url + "bom");
 
         Assert.Equal(new Person("bom", 7), response.Data);
     }
@@ -207,7 +207,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "bom");
+        var response = await client.GetFullAsync<Person>(server.Url + "bom");
 
         Assert.Equal(new Person("wide", 5), response.Data);
     }
@@ -237,7 +237,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        dynamic data = (await client.GetAsync<dynamic>(server.Url)).Data!;
+        dynamic data = (await client.GetFullAsync<dynamic>(server.Url)).Data!;
 
         Assert.Equal(1L, (long)data.a);
     }
@@ -252,7 +252,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "utf16");
+        var response = await client.GetFullAsync<Person>(server.Url + "utf16");
 
         Assert.Equal(new Person("宽字符", 42), response.Data);
     }
@@ -273,7 +273,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "invalid");
+        var response = await client.GetFullAsync<Person>(server.Url + "invalid");
 
         Assert.Equal(new Person("a\uFFFD", 5), response.Data);
     }
@@ -298,7 +298,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        dynamic data = (await client.GetAsync<dynamic>(server.Url)).Data!;
+        dynamic data = (await client.GetFullAsync<dynamic>(server.Url)).Data!;
 
         Assert.Equal("a\uFFFD", (string)data.name);
     }
@@ -312,7 +312,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Dictionary<string, object?>>(server.Url + "invalid");
+        var response = await client.GetFullAsync<Dictionary<string, object?>>(server.Url + "invalid");
 
         var element = Assert.IsType<JsonElement>(response.Data!["name"]);
         Assert.Equal("a\uFFFD", element.GetString());
@@ -326,7 +326,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<DateTime>(server.Url + "date");
+        var response = await client.GetFullAsync<DateTime>(server.Url + "date");
 
         Assert.Equal(new DateTime(2024, 1, 2), response.Data);
     }
@@ -387,7 +387,7 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => BareText("999"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Perm>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Perm>(
             $"http://127.0.0.1:{server.Port}/",
             c => c.Serialization.BodySerializers.Default = new ThrowingSerializer()));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
@@ -403,12 +403,12 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { ok = true }));
         using var client = new AxiosClient();
 
-        var content = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<HttpContent>(server.Url));
+        var content = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<HttpContent>(server.Url));
         Assert.Equal(AxiosException.ErrBadOptionValue, content.Code);
         Assert.Contains("HttpContent", content.Message, StringComparison.Ordinal);
 
         // 派生形态同样拒：HttpContent 是请求侧「原始内容」的写法，响应方向没有对应物。
-        var derived = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<StringContent>(server.Url));
+        var derived = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<StringContent>(server.Url));
         Assert.Equal(AxiosException.ErrBadOptionValue, derived.Code);
 
         // 在发出之前就拒掉：服务端一条都没收到。
@@ -421,7 +421,7 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { name = "ada" }));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<object>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<object>(
             $"http://127.0.0.1:{server.Port}/",
             c => c.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"))));
 
@@ -437,7 +437,7 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new { name = "ada" }));
         using var client = new AxiosClient();
 
-        var thrown = await Record.ExceptionAsync(() => client.GetAsync<object>(
+        var thrown = await Record.ExceptionAsync(() => client.GetFullAsync<object>(
             $"http://127.0.0.1:{server.Port}/",
             c => c.Serialization.TransformResponse.Add((_, _) => throw new CustomCodeException())));
 
@@ -466,7 +466,7 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => BareText("Read,Write"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Perm>($"http://127.0.0.1:{server.Port}/");
+        var response = await client.GetFullAsync<Perm>($"http://127.0.0.1:{server.Port}/");
         Assert.Equal(Perm.Read | Perm.Write, response.Data);
     }
 
@@ -476,13 +476,13 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => BareText("abc"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<char>($"http://127.0.0.1:{server.Port}/"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<char>($"http://127.0.0.1:{server.Port}/"));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
 
         // 单字符仍然正常（不因收紧而误拒）
         await using var single = TestHttpServer.Start(_ => BareText("x"));
         using var client2 = new AxiosClient();
-        var ok = await client2.GetAsync<char>($"http://127.0.0.1:{single.Port}/");
+        var ok = await client2.GetFullAsync<char>($"http://127.0.0.1:{single.Port}/");
         Assert.Equal('x', ok.Data);
     }
 
@@ -494,17 +494,17 @@ public sealed class ResponseParsingTests
         await using var server = TestHttpServer.Start(_ => BareText("999"));
         using var client = new AxiosClient();
 
-        var fromPlain = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Level>(
+        var fromPlain = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Level>(
             $"http://127.0.0.1:{server.Port}/"));
         Assert.Equal(AxiosException.ErrBadResponse, fromPlain.Code);
         Assert.Contains("undefined", fromPlain.Message);
 
-        var fromFlags = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Perm>(
+        var fromFlags = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Perm>(
             $"http://127.0.0.1:{server.Port}/"));
         Assert.Equal(AxiosException.ErrBadResponse, fromFlags.Code);
 
         // 第三方序列化器直接产出 (Level)999（不依赖 STJ 的既定行为）：复核同样拒
-        var fromThirdParty = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Level>(
+        var fromThirdParty = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Level>(
             $"http://127.0.0.1:{server.Port}/",
             c => c.Serialization.BodySerializers.Default = new FixedUndefinedEnumSerializer()));
         Assert.Equal(AxiosException.ErrBadResponse, fromThirdParty.Code);
@@ -520,15 +520,15 @@ public sealed class ResponseParsingTests
         await using var flags = TestHttpServer.Start(_ => BareText("3"));
 
         using var numberClient = new AxiosClient();
-        Assert.Equal(Level.Low, (await numberClient.GetAsync<Level>($"http://127.0.0.1:{number.Port}/")).Data);
+        Assert.Equal(Level.Low, (await numberClient.GetFullAsync<Level>($"http://127.0.0.1:{number.Port}/")).Data);
 
         using var nameClient = new AxiosClient();
-        Assert.Equal(Level.Low, (await nameClient.GetAsync<Level>(
+        Assert.Equal(Level.Low, (await nameClient.GetFullAsync<Level>(
             $"http://127.0.0.1:{name.Port}/",
             c => c.Serialization.BodySerializers.Default = new StringEnumSerializer())).Data);
 
         using var flagsClient = new AxiosClient();
-        Assert.Equal(Perm.Read | Perm.Write, (await flagsClient.GetAsync<Perm>($"http://127.0.0.1:{flags.Port}/")).Data);
+        Assert.Equal(Perm.Read | Perm.Write, (await flagsClient.GetFullAsync<Perm>($"http://127.0.0.1:{flags.Port}/")).Data);
     }
 
     [Fact]
@@ -540,7 +540,7 @@ public sealed class ResponseParsingTests
         var handler = new RecordingHandler(_ => JsonResponse());
         using var client = new AxiosClient(handler: handler);
 
-        var response = await client.GetAsync<Enum>(
+        var response = await client.GetFullAsync<Enum>(
             "http://localhost/a",
             c => c.Serialization.BodySerializers.Default = new FixedDefinedEnumSerializer());
 
@@ -555,7 +555,7 @@ public sealed class ResponseParsingTests
             _ => new TestResponse(StatusCode: 500, Body: Encoding.UTF8.GetBytes("999"), ContentType: "application/json"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Level>($"http://127.0.0.1:{server.Port}/"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Level>($"http://127.0.0.1:{server.Port}/"));
         Assert.Contains("status code 500", ex.Message);
     }
 
@@ -567,7 +567,7 @@ public sealed class ResponseParsingTests
             _ => new TestResponse(StatusCode: 500, Body: Encoding.UTF8.GetBytes("oops"), ContentType: "application/json"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<DateTime>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<DateTime>(server.Url));
 
         Assert.Contains("status code 500", ex.Message);
         Assert.Equal("oops", ex.Response!.Data);
@@ -580,7 +580,7 @@ public sealed class ResponseParsingTests
             new TestResponse(Body: Encoding.UTF8.GetBytes("42"), ContentType: "text/plain; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<int>(server.Url);
+        var response = await client.GetFullAsync<int>(server.Url);
 
         Assert.Equal(42, response.Data);
     }
@@ -592,7 +592,7 @@ public sealed class ResponseParsingTests
             new TestResponse(Body: Encoding.UTF8.GetBytes("2024-01-02"), ContentType: "text/plain"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<DateTime>(server.Url);
+        var response = await client.GetFullAsync<DateTime>(server.Url);
 
         Assert.Equal(new DateTime(2024, 1, 2), response.Data);
     }
@@ -697,7 +697,7 @@ public sealed class ResponseParsingTests
         using var client = new AxiosClient();
 
         // charset 直接给出 UTF-16（LE）时不应依赖 BOM 探测
-        var response = await client.GetAsync<string>(server.Url + "text");
+        var response = await client.GetFullAsync<string>(server.Url + "text");
 
         Assert.Equal(text, response.Data);
     }
@@ -710,7 +710,7 @@ public sealed class ResponseParsingTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "text");
+        var response = await client.GetFullAsync<string>(server.Url + "text");
 
         Assert.Equal(text, response.Data);
     }
@@ -725,7 +725,7 @@ public sealed class ResponseParsingTests
         using var client = new AxiosClient();
 
         // 不显式指定 responseType，靠 T = byte[] 走「只要字节」的分支
-        var response = await client.GetAsync<byte[]>(server.Url + "bin");
+        var response = await client.GetFullAsync<byte[]>(server.Url + "bin");
 
         Assert.Equal(payload, response.Data);
     }
@@ -739,7 +739,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("True");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<bool>(server.Url);
+        var response = await client.GetFullAsync<bool>(server.Url);
 
         Assert.True(response.Data);
     }
@@ -750,7 +750,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("A");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<char>(server.Url);
+        var response = await client.GetFullAsync<char>(server.Url);
 
         Assert.Equal('A', response.Data);
     }
@@ -762,7 +762,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("{12345678-1234-1234-1234-123456789012}");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Guid>(server.Url);
+        var response = await client.GetFullAsync<Guid>(server.Url);
 
         Assert.Equal(guid, response.Data);
     }
@@ -773,7 +773,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("monday");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<DayOfWeek>(server.Url);
+        var response = await client.GetFullAsync<DayOfWeek>(server.Url);
 
         Assert.Equal(DayOfWeek.Monday, response.Data);
     }
@@ -784,7 +784,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("Friday");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<DayOfWeek?>(server.Url);
+        var response = await client.GetFullAsync<DayOfWeek?>(server.Url);
 
         Assert.Equal(DayOfWeek.Friday, response.Data);
     }
@@ -795,7 +795,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("1,234.5");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<decimal>(server.Url);
+        var response = await client.GetFullAsync<decimal>(server.Url);
 
         Assert.Equal(1234.5m, response.Data);
     }
@@ -807,7 +807,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("+1000");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<long>(server.Url);
+        var response = await client.GetFullAsync<long>(server.Url);
 
         Assert.Equal(1000L, response.Data);
     }
@@ -818,7 +818,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("2024-01-02T03:04:05+08:00");
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<DateTimeOffset>(server.Url);
+        var response = await client.GetFullAsync<DateTimeOffset>(server.Url);
 
         Assert.Equal(new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.FromHours(8)), response.Data);
     }
@@ -830,8 +830,8 @@ public sealed class ResponseParsingTests
         await using var timeServer = StartTextServer("03:04:05");
         using var client = new AxiosClient();
 
-        Assert.Equal(new DateOnly(2024, 1, 2), (await client.GetAsync<DateOnly>(dateServer.Url)).Data);
-        Assert.Equal(new TimeOnly(3, 4, 5), (await client.GetAsync<TimeOnly>(timeServer.Url)).Data);
+        Assert.Equal(new DateOnly(2024, 1, 2), (await client.GetFullAsync<DateOnly>(dateServer.Url)).Data);
+        Assert.Equal(new TimeOnly(3, 4, 5), (await client.GetFullAsync<TimeOnly>(timeServer.Url)).Data);
     }
 
     [Fact]
@@ -842,8 +842,8 @@ public sealed class ResponseParsingTests
         using var client = new AxiosClient();
 
         Assert.Equal(TimeSpan.FromHours(1) + TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(3),
-            (await client.GetAsync<TimeSpan>(spanServer.Url)).Data);
-        Assert.Equal(new Uri("http://example.com/a"), (await client.GetAsync<Uri>(uriServer.Url)).Data);
+            (await client.GetFullAsync<TimeSpan>(spanServer.Url)).Data);
+        Assert.Equal(new Uri("http://example.com/a"), (await client.GetFullAsync<Uri>(uriServer.Url)).Data);
     }
 
     [Fact]
@@ -852,7 +852,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("not-a-guid");
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Guid>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Guid>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.IsAssignableFrom<JsonException>(ex.Cause);
@@ -864,7 +864,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("abc");
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<int>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<int>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
@@ -1005,7 +1005,7 @@ public sealed class ResponseParsingTests
         await using var server = StartTextServer("hello");
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<int>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<int>(
             server.Url,
             c => c.ResponseType = ResponseType.Text));
 

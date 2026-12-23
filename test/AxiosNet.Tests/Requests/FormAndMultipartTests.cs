@@ -122,7 +122,7 @@ public sealed class FormAndMultipartTests
 
         using var client = new AxiosClient();
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<object>(server.Url + "item", c => c.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"))));
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<object>(server.Url + "item", c => c.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"))));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);
         Assert.IsType<InvalidOperationException>(error.Cause);
@@ -135,7 +135,7 @@ public sealed class FormAndMultipartTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "item", c => c.Serialization.TransformResponse.Add((_, _) => "unwrapped"));
+        var response = await client.GetFullAsync<string>(server.Url + "item", c => c.Serialization.TransformResponse.Add((_, _) => "unwrapped"));
 
         Assert.Equal("unwrapped", response.Data);
     }

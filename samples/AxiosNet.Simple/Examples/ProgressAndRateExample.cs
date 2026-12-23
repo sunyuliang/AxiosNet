@@ -36,7 +36,7 @@ public sealed class ProgressAndRateExample : IExample
             c.Transport.MaxRate = 256 * 1024;
             c.Observability.OnDownloadProgress = Report;
         });
-        Console.WriteLine($"  下载完成: {download.Data!.Length} bytes");
+        Console.WriteLine($"  下载完成: {download.Length} bytes");
 
         // 2) 上传 512 KB 文本，限速 1 MB/s
         lastStep = 0;

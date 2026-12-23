@@ -103,7 +103,7 @@ public sealed class ResponseContentTypeTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "typed");
+        var response = await client.GetFullAsync<Person>(server.Url + "typed");
 
         Assert.Equal("lazy", response.Data!.Name);
         Assert.Equal("application/vnd.api+json", response.Config!.Response!.MediaType);
@@ -140,7 +140,7 @@ public sealed class ResponseContentTypeTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "latin1");
+        var response = await client.GetFullAsync<string>(server.Url + "latin1");
 
         Assert.Equal("é", response.Data);
     }
@@ -151,7 +151,7 @@ public sealed class ResponseContentTypeTests
     {
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             "http://shortcircuit.test/cached",
             config => config.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 2)));
 

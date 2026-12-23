@@ -293,7 +293,7 @@ public sealed class DynamicTests
         original.filter.kind = "book";
 
         // 1) 当 params：嵌套对象仍按 filter[kind] 展开（依赖 IDictionary<string,object>）
-        await client.GetAsync<dynamic>(server.Url + "search", c => c.Params = original);
+        await client.GetFullAsync<dynamic>(server.Url + "search", c => c.Params = original);
         var query = server.Received[0].Query;
         Assert.Contains("page=2", query);
         Assert.Contains("keyword=a%20b", query);
@@ -301,7 +301,7 @@ public sealed class DynamicTests
 
         // 2) 当请求体：序列化成 JSON 对象
         // 注意 (object) 强制静态绑定：直接传 dynamic 会让整条 await 表达式也变成动态调用。
-        var echoed = await client.PostAsync<object>(server.Url + "echo", (object)original);
+        var echoed = await client.PostFullAsync<object>(server.Url + "echo", (object)original);
         var sent = Encoding.UTF8.GetString(server.Received[1].Body);
         Assert.StartsWith("application/json", server.Received[1].Headers.GetValueOrDefault("content-type"));
         Assert.Contains("\"keyword\":\"a b\"", sent);
@@ -318,7 +318,7 @@ public sealed class DynamicTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes(json)));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url);
+        var response = await client.GetFullAsync<dynamic>(server.Url);
         object? raw = response.Data;
 
         var root = Assert.IsType<AxiosDynamic>(raw);
@@ -338,7 +338,7 @@ public sealed class DynamicTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes(UserJson)));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url + "users/1");
+        var response = await client.GetFullAsync<dynamic>(server.Url + "users/1");
 
         Assert.Equal(200, response.Status);
         dynamic data = response.Data!;
@@ -374,7 +374,7 @@ public sealed class DynamicTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes("""[{"id":1},{"id":2}]""")));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url);
+        var response = await client.GetFullAsync<dynamic>(server.Url);
         dynamic list = response.Data!;
 
         Assert.IsType<List<object?>>((object?)response.Data);
@@ -389,7 +389,7 @@ public sealed class DynamicTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes("""{"i":42,"f":1.25,"b":false,"s":"x","n":null}""")));
         using var client = new AxiosClient();
 
-        dynamic d = (await client.GetAsync<dynamic>(server.Url)).Data!;
+        dynamic d = (await client.GetFullAsync<dynamic>(server.Url)).Data!;
 
         Assert.Equal(42L, (long)d.i);
         Assert.IsType<long>(d.i);
@@ -421,7 +421,7 @@ public sealed class DynamicTests
             new TestResponse(StatusCode: 500, Body: Encoding.UTF8.GetBytes(html), ContentType: "text/html"));
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<dynamic>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<dynamic>(server.Url));
 
         Assert.Equal(500, ex.Response!.Status);
         Assert.Equal(html, ex.Response.Data);
@@ -434,7 +434,7 @@ public sealed class DynamicTests
         using var client = new AxiosClient();
 
         // <dynamic> 默认走动态展开，但显式 ResponseType.Text 优先，返回原始字符串。
-        var response = await client.GetAsync<dynamic>(server.Url, c => c.ResponseType = ResponseType.Text);
+        var response = await client.GetFullAsync<dynamic>(server.Url, c => c.ResponseType = ResponseType.Text);
 
         Assert.IsType<string>(response.Data);
         Assert.Equal("""{"ok":true}""", (string)response.Data!);
@@ -454,7 +454,7 @@ public sealed class DynamicTests
         payload.address = address;
         payload.roles = new[] { "dev", "lead" };
 
-        var response = await client.PostAsync<dynamic>(server.Url + "echo", payload);
+        var response = await client.PostFullAsync<dynamic>(server.Url + "echo", payload);
 
         var sentRaw = Encoding.UTF8.GetString(server.Received[0].Body);
         Assert.StartsWith("application/json", server.Received[0].Headers.GetValueOrDefault("content-type"));
@@ -481,7 +481,7 @@ public sealed class DynamicTests
         query.filter = filter;
         query.ids = new[] { 1, 2 };
 
-        await client.GetAsync<dynamic>(server.Url + "search", c => c.Params = query);
+        await client.GetFullAsync<dynamic>(server.Url + "search", c => c.Params = query);
 
         var actualQuery = server.Received[0].Query;
         Assert.Contains("page=2", actualQuery);
@@ -496,7 +496,7 @@ public sealed class DynamicTests
     {
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Encoding.UTF8.GetBytes("""{"hello":"world"}""")));
 
-        dynamic data = (await Axios.GetAsync<dynamic>(server.Url)).Data!;
+        dynamic data = (await Axios.GetFullAsync<dynamic>(server.Url)).Data!;
 
         Assert.Equal("world", (string)data.hello);
     }
@@ -507,7 +507,7 @@ public sealed class DynamicTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(204, "No Content"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<dynamic>(server.Url);
+        var response = await client.GetFullAsync<dynamic>(server.Url);
 
         Assert.Null(response.Data);
     }
@@ -519,7 +519,7 @@ public sealed class DynamicTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<dynamic>(server.Url + "html"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<dynamic>(server.Url + "html"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.Cause);

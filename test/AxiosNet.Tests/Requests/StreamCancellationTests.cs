@@ -41,7 +41,7 @@ public sealed class StreamCancellationTests
         using var client = new AxiosClient();
         await client.WarmUpAsync(server.Url + "warmup");
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow-body",
             c => c.Timeout = BodyReadTimeout);
 
@@ -63,7 +63,7 @@ public sealed class StreamCancellationTests
         using var client = new AxiosClient();
         await client.WarmUpAsync(server.Url + "warmup");
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow-body",
             c => c.Timeout = BodyReadTimeout);
 
@@ -90,7 +90,7 @@ public sealed class StreamCancellationTests
         using var client = new AxiosClient();
         using var cts = new CancellationTokenSource();
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow-body",
             c => c.Timeout = TimeSpan.FromSeconds(30),
             cts.Token);
@@ -146,7 +146,7 @@ public sealed class StreamCancellationTests
         using var cts = new CancellationTokenSource();
 
         // 显式 Zero：覆盖掉任何实例默认超时，确保本次尝试的剩余预算为 null（= 不建计时源）。
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow.bin",
             c => c.Timeout = TimeSpan.Zero,
             cts.Token);
@@ -233,7 +233,7 @@ public sealed class StreamCancellationTests
         using var client = new AxiosClient();
         using var cts = new CancellationTokenSource();
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow.bin",
             c => c.Timeout = LongTimeout,
             cts.Token);
@@ -311,7 +311,7 @@ public sealed class StreamCancellationTests
         // 先预热同源连接：ShortTimeout 是整条请求的预算，不能被建连/建 Handler 吃掉
         await client.WarmUpAsync(server.Url + "warmup");
 
-        var response = await client.GetAsync<Stream>(
+        var response = await client.GetFullAsync<Stream>(
             server.Url + "slow.bin",
             c => c.Timeout = ShortTimeout);
         await using var stream = response.Data!;
@@ -334,7 +334,7 @@ public sealed class StreamCancellationTests
         var payload = new byte[64 * 1024];
         using var client = ClientWith(new StreamContent(new MemoryStream(payload)));
 
-        var response = await client.GetAsync<Stream>("http://probe.invalid/file", c =>
+        var response = await client.GetFullAsync<Stream>("http://probe.invalid/file", c =>
         {
             c.Timeout = ShortTimeout;
             // 1KB/s：读完 64KB 需要 64 秒，必须被 250ms 的超时打断。
@@ -369,7 +369,7 @@ public sealed class StreamCancellationTests
 
         var clock = Stopwatch.StartNew();
         var ex = await Assert.ThrowsAsync<AxiosException>(
-            () => client.GetAsync<byte[]>("http://probe.invalid/slow", c => c.Timeout = ShortTimeout));
+            () => client.GetFullAsync<byte[]>("http://probe.invalid/slow", c => c.Timeout = ShortTimeout));
         clock.Stop();
 
         Assert.Equal(AxiosException.ErrConnAborted, ex.Code);
@@ -384,7 +384,7 @@ public sealed class StreamCancellationTests
 
         var clock = Stopwatch.StartNew();
         var ex = await Assert.ThrowsAsync<AxiosException>(
-            () => client.GetAsync<byte[]>("http://probe.invalid/slow", cancellationToken: cts.Token));
+            () => client.GetFullAsync<byte[]>("http://probe.invalid/slow", cancellationToken: cts.Token));
         clock.Stop();
 
         Assert.Equal(AxiosException.ErrCanceled, ex.Code);
@@ -652,7 +652,7 @@ public sealed class StreamCancellationTests
 
     private static async Task<Stream> OpenHangingStreamAsync(AxiosClient client, TimeSpan timeout)
     {
-        var response = await client.GetAsync<Stream>("http://probe.invalid/slow", c => c.Timeout = timeout);
+        var response = await client.GetFullAsync<Stream>("http://probe.invalid/slow", c => c.Timeout = timeout);
         return response.Data!;
     }
 }

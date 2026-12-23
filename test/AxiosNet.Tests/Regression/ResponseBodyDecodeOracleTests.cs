@@ -182,7 +182,7 @@ public sealed class ResponseBodyDecodeOracleTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("x"));
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);
         Assert.Equal("café", error.Response!.RawText);
@@ -204,7 +204,7 @@ public sealed class ResponseBodyDecodeOracleTests
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
         // 成功响应默认不留字节，原文读不到；打开开关后文本必须由同一份字节按 utf-16 派生。
-        var response = await client.GetAsync<Dictionary<string, int>>("x", c =>
+        var response = await client.GetFullAsync<Dictionary<string, int>>("x", c =>
             c.Observability.CaptureRawResponseBody = true);
 
         Assert.Equal(1, response.Data!["a"]);
@@ -228,7 +228,7 @@ public sealed class ResponseBodyDecodeOracleTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("x"));
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);
         Assert.Null(error.Response!.RawBody);
@@ -254,7 +254,7 @@ public sealed class ResponseBodyDecodeOracleTests
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
         client.Defaults.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"));
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, string>>("x"));
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, string>>("x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);
         Assert.Null(error.Response!.RawBody);

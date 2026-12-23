@@ -88,7 +88,7 @@ public sealed class ResponseBodyAccessTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(204, Body: Array.Empty<byte>()));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "empty");
+        var response = await client.GetFullAsync<string>(server.Url + "empty");
 
         Assert.Equal(string.Empty, response.Data);
         var error = Assert.Throws<AxiosException>(() => response.DataOrThrow());

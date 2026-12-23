@@ -24,8 +24,8 @@ public sealed class RequestSigningExample : IExample
 
         // 登录同时取回 appSecret（示例把密钥随登录下发，便于跑通闭环）
         var login = await http.PostAsync<JsonElement>(DemoAuthApi.LoginPath, new { username = "alice", password = "wonderland" });
-        var token = login.Data.GetProperty("accessToken").GetString()!;
-        var secret = login.Data.GetProperty("appSecret").GetString()!;
+        var token = login.GetProperty("accessToken").GetString()!;
+        var secret = login.GetProperty("appSecret").GetString()!;
         Console.WriteLine($"  登录成功，拿到 accessToken={token[..8]}… 与 appSecret={secret[..8]}…");
 
         // 发送前钩子：拿到的是最终请求（URL 已拼好、正文已序列化），签的就是实际发出的字节。
@@ -38,12 +38,12 @@ public sealed class RequestSigningExample : IExample
 
         // 1) 正常签名请求
         Console.WriteLine("  [1] 正常签名请求（POST 带 JSON 请求体）");
-        var created = await http.PostAsync<JsonElement>(DemoAuthApi.SignedOrdersPath, order, UseSigning);
+        var created = await http.PostFullAsync<JsonElement>(DemoAuthApi.SignedOrdersPath, order, UseSigning);
         Console.WriteLine($"      {created.Status} -> {created.Data.GetRawText()}");
 
         // 2) 无请求体的签名请求
         Console.WriteLine("  [2] 签名 GET（无请求体，bodyHash 取空串哈希）");
-        var profile = await http.GetAsync<JsonElement>(DemoAuthApi.SignedProfilePath, UseSigning);
+        var profile = await http.GetFullAsync<JsonElement>(DemoAuthApi.SignedProfilePath, UseSigning);
         Console.WriteLine($"      {profile.Status} -> {profile.Data.GetRawText()}");
 
         // 3) 请求体被篡改：签名针对原请求体计算，实际上送改过的内容
@@ -71,7 +71,7 @@ public sealed class RequestSigningExample : IExample
             SetSignatureHeaders(c, token, replayTimestamp, replayNonce, replaySignature);
         };
 
-        var first = await http.PostAsync<JsonElement>(DemoAuthApi.SignedOrdersPath, order, replayHeaders);
+        var first = await http.PostFullAsync<JsonElement>(DemoAuthApi.SignedOrdersPath, order, replayHeaders);
         Console.WriteLine($"      首次发送 -> {first.Status}");
         await ShowSignedErrorAsync(http.PostAsync<JsonElement>(DemoAuthApi.SignedOrdersPath, order, replayHeaders));
 
@@ -134,12 +134,12 @@ public sealed class RequestSigningExample : IExample
     }
 
     /// <summary>跑一次预期失败的签名请求：抛错就打印错误码与服务端原因。</summary>
-    private static async Task ShowSignedErrorAsync(Task<AxiosResponse<JsonElement>> request)
+    private static async Task ShowSignedErrorAsync(Task<JsonElement> request)
     {
         try
         {
-            var response = await request;
-            Console.WriteLine($"      HTTP {response.Status}（未抛异常）");
+            _ = await request;
+            Console.WriteLine("      未抛异常（意外）");
         }
         catch (AxiosException ex)
         {

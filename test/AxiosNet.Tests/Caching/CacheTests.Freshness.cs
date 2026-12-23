@@ -411,7 +411,7 @@ public sealed partial class CacheTests
         });
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5)
-            .Select(_ => client.GetAsync<Person>(server.Url + "x")));
+            .Select(_ => client.GetFullAsync<Person>(server.Url + "x")));
 
         Assert.Equal(5, server.Received.Count);
         Assert.All(responses, response => Assert.Equal("ada", response.Data!.Name));
@@ -449,7 +449,7 @@ public sealed partial class CacheTests
         await client.GetAsync(server.Url + "x", config => config.Headers.Set("Cache-Control", "no-cache"));
         Assert.Equal(2, server.Received.Count);
 
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.Null(hit.Request);
@@ -483,8 +483,8 @@ public sealed partial class CacheTests
         await client.GetAsync(server.Url + "x", config => config.Headers.Set("Cache-Control", "no-store"));
 
         // no-store 没有落库：后面不带指令的请求必须真发；它落库后第三次才命中。
-        var second = await client.GetAsync<Person>(server.Url + "x");
-        var third = await client.GetAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
+        var third = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.NotNull(second.Request);
         Assert.Null(third.Request);
@@ -498,7 +498,7 @@ public sealed partial class CacheTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
         await client.GetAsync(server.Url + "x", config => config.Headers.Set("Cache-Control", "no-store"));
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Null(hit.Request);
@@ -608,8 +608,8 @@ public sealed partial class CacheTests
             Caching = NewCache(o => o.FreshnessMode = CacheFreshnessMode.Server)
         });
 
-        var first = await client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("Accept-Language", "zh"));
-        var second = await client.GetAsync<Person>(server.Url + "x", c => c.Headers.Set("Accept-Language", "en"));
+        var first = await client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("Accept-Language", "zh"));
+        var second = await client.GetFullAsync<Person>(server.Url + "x", c => c.Headers.Set("Accept-Language", "en"));
 
         Assert.Equal("zh", first.Data!.Name);
         Assert.Equal("zh", second.Data!.Name);
@@ -630,13 +630,13 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<string>(server.Url + "aged");
+        var first = await client.GetFullAsync<string>(server.Url + "aged");
         Assert.Equal("3", first.GetHeader("Age"));
 
         // Age 是「当前龄期」：在缓存里又放了 1.5s，命中时必须比入库时更大，而不是原样回放 3。
         await Task.Delay(1500);
 
-        var hit = await client.GetAsync<string>(server.Url + "aged");
+        var hit = await client.GetFullAsync<string>(server.Url + "aged");
         Assert.Single(server.Received); // 确实是命中，而不是重新请求
 
         var age = int.Parse(hit.GetHeader("Age")!);

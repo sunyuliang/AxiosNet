@@ -48,8 +48,8 @@ public sealed class HandlerInjectionTests
         var stub = new StubHandler("""{"name":"bob"}""");
         using var client = new AxiosClient(handler: stub, disposeHandler: false);
 
-        var first = await client.GetAsync<JsonElement>("https://a.example.com/users/1");
-        var second = await client.GetAsync<JsonElement>("https://b.example.com/users/2");
+        var first = await client.GetFullAsync<JsonElement>("https://a.example.com/users/1");
+        var second = await client.GetFullAsync<JsonElement>("https://b.example.com/users/2");
 
         Assert.Equal(2, stub.Calls);
         Assert.Equal("bob", first.Data.GetProperty("name").GetString());

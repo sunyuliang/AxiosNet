@@ -27,8 +27,8 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ada", 36)));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal("ada", first.Data?.Name);
@@ -45,9 +45,9 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ada", 36)));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var typed = await client.GetAsync<Person>(server.Url + "x");
-        var text = await client.GetAsync<string>(server.Url + "x");
-        var bytes = await client.GetAsync<byte[]>(server.Url + "x");
+        var typed = await client.GetFullAsync<Person>(server.Url + "x");
+        var text = await client.GetFullAsync<string>(server.Url + "x");
+        var bytes = await client.GetFullAsync<byte[]>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal("ada", typed.Data?.Name);
@@ -65,8 +65,8 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        await client.GetAsync<Person>(server.Url + "x");
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal(201, hit.Status);
@@ -123,8 +123,8 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal("sid=secret; Path=/", first.GetHeader("Set-Cookie"));
@@ -142,8 +142,8 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal("sid=secret; Path=/", first.GetHeader("Set-Cookie2"));
@@ -184,13 +184,13 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ada", 36)));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<Stream>(server.Url + "x");
+        var first = await client.GetFullAsync<Stream>(server.Url + "x");
         await using (first.Data!)
         {
             Assert.NotNull(first.Data);
         }
 
-        var second = await client.GetAsync<Stream>(server.Url + "x");
+        var second = await client.GetFullAsync<Stream>(server.Url + "x");
         await using (second.Data!)
         {
             Assert.NotNull(second.Data);
@@ -226,8 +226,8 @@ public sealed partial class CacheTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(200, Body: Array.Empty<byte>()));
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<string>(server.Url + "x");
-        var second = await client.GetAsync<string>(server.Url + "x");
+        var first = await client.GetFullAsync<string>(server.Url + "x");
+        var second = await client.GetFullAsync<string>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.NotNull(first.Request);
@@ -242,8 +242,8 @@ public sealed partial class CacheTests
         var cache = NewCache();
         using var client = new AxiosClient(new AxiosConfig { Caching = cache });
 
-        var mocked = await client.GetAsync<Person>(server.Url + "x", config => config.ShortCircuit = AxiosShortCircuit.Json("{\"name\":\"mock\",\"age\":2}"));
-        var real = await client.GetAsync<Person>(server.Url + "x");
+        var mocked = await client.GetFullAsync<Person>(server.Url + "x", config => config.ShortCircuit = AxiosShortCircuit.Json("{\"name\":\"mock\",\"age\":2}"));
+        var real = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("mock", mocked.Data?.Name);
         Assert.Equal("real", real.Data?.Name);
@@ -262,8 +262,8 @@ public sealed partial class CacheTests
             return response;
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.Equal(2, intercepted);
@@ -285,8 +285,8 @@ public sealed partial class CacheTests
             Config = response.Config
         });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.Equal("ada", first.Data!.Name);
@@ -303,11 +303,11 @@ public sealed partial class CacheTests
         });
 
         // 请求自己说了 no-store：响应不可能落库，管线不该为缓存多复制一份正文。
-        var noStore = await client.GetAsync<Person>(
+        var noStore = await client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Headers.Set("Cache-Control", "no-store"));
 
-        var plain = await client.GetAsync<Person>(server.Url + "x");
+        var plain = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.False(noStore.Config!.CacheCaptureRawBody);
         Assert.True(plain.Config!.CacheCaptureRawBody);
@@ -329,11 +329,11 @@ public sealed partial class CacheTests
 
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache() });
 
-        var first = await client.GetAsync<string>(server.Url + "multi");
+        var first = await client.GetFullAsync<string>(server.Url + "multi");
         var networkValues = first.Headers["WWW-Authenticate"].ToList();
         Assert.Equal(2, networkValues.Count);
 
-        var hit = await client.GetAsync<string>(server.Url + "multi");
+        var hit = await client.GetFullAsync<string>(server.Url + "multi");
         Assert.Single(server.Received);
         Assert.Equal(networkValues, hit.Headers["WWW-Authenticate"].ToList());
     }
@@ -365,7 +365,7 @@ public sealed partial class CacheTests
             Caching = new AxiosCache(new AxiosCacheOptions { Store = store })
         });
 
-        await client.GetAsync<Person>("person", c => c.Observability.OnRawResponse = (_, body) =>
+        await client.GetFullAsync<Person>("person", c => c.Observability.OnRawResponse = (_, body) =>
         {
             if (System.Runtime.InteropServices.MemoryMarshal.TryGetArray(body, out var segment))
             {
@@ -391,7 +391,7 @@ public sealed partial class CacheTests
             Caching = new AxiosCache(new AxiosCacheOptions { Store = store })
         });
 
-        var response = await client.GetAsync<byte[]>("blob");
+        var response = await client.GetFullAsync<byte[]>("blob");
 
         // byte[] 形态的 Data 就是原始字节本身：条目必须自持一份，否则调用方一次改写就污染后续命中。
         Assert.NotSame(response.Data, store.LastEntry!.Body);
@@ -416,7 +416,7 @@ public sealed partial class CacheTests
         });
 
         // transformResponse 把原始字节包进自己的对象：Data 不再是那块数组，但内部仍引用着它。
-        var response = await client.GetAsync<byte[][]>("blob", c =>
+        var response = await client.GetFullAsync<byte[][]>("blob", c =>
         {
             c.ResponseType = ResponseType.ArrayBuffer;
             c.Serialization.TransformResponse.Add((data, _) => new[] { (byte[])data! });

@@ -25,8 +25,7 @@ public sealed class BinarySerializationExample : IExample
         });
 
         // 1) 强类型响应：application/octet-stream 走字节入口
-        var order = await client.GetAsync<BinaryOrder>("orders/1/binary");
-        var data = order.Data!;
+        var data = await client.GetAsync<BinaryOrder>("orders/1/binary");
         Console.WriteLine($"  字节入口解析: Id={data.Id}, Name={data.Name}, Qty={data.Quantity}, Amount={data.AmountCents / 100m:0.00}");
 
         // 2) 同一响应，非泛型调用：框架自己判断形态，二进制给原始字节
@@ -42,10 +41,10 @@ public sealed class BinarySerializationExample : IExample
             Quantity = 1,
             AmountCents = 500
         });
-        Console.WriteLine($"  二进制往返: Id={echoed.Data!.Id}, Name={echoed.Data.Name}, Qty={echoed.Data.Quantity}, Amount={echoed.Data.AmountCents / 100m:0.00}");
+        Console.WriteLine($"  二进制往返: Id={echoed.Id}, Name={echoed.Name}, Qty={echoed.Quantity}, Amount={echoed.AmountCents / 100m:0.00}");
 
         // 4) 调用方显式设置的 Content-Type 优先于序列化器自报
-        var forced = await client.PostAsync<byte[]>("echo", new BinaryOrder { Id = 10, Name = "cat", Quantity = 2, AmountCents = 900 }, c => c.ContentType = "application/x-custom-binary");
+        var forced = await client.PostFullAsync<byte[]>("echo", new BinaryOrder { Id = 10, Name = "cat", Quantity = 2, AmountCents = 900 }, c => c.ContentType = "application/x-custom-binary");
         Console.WriteLine($"  显式 Content-Type 覆盖自报: {forced.Data!.Length} 字节, 回显头={forced.GetHeader("Content-Type")}");
 
         Console.WriteLine("  提示：文本序列化器两个字节入口都不必实现 —— 请求出口默认 null（走文本），");

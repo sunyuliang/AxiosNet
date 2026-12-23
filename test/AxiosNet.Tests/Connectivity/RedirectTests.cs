@@ -60,7 +60,7 @@ public sealed class RedirectTests
         });
 
         using var client = new AxiosClient();
-        var response = await client.GetAsync<Person>(server.Url + "redir");
+        var response = await client.GetFullAsync<Person>(server.Url + "redir");
 
         Assert.Equal(200, response.Status);
         Assert.Equal("redirected", response.Data!.Name);

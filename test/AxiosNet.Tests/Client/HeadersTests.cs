@@ -771,7 +771,7 @@ public sealed class HeadersTests
 
         using var client = new AxiosClient(defaults);
 
-        var response = await client.GetAsync<JsonElement>(server.Url, c =>
+        var response = await client.GetFullAsync<JsonElement>(server.Url, c =>
         {
             c.Headers.Set("X-Version", "v2");
             c.Headers.Set("X-Request", "1");

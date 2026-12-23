@@ -40,11 +40,11 @@ public sealed class BearerTokenExample : IExample
 
         // 4) 请求拦截器自动附加 Authorization: Bearer …
         Console.WriteLine("  [4] 自动携带令牌访问受保护资源与验签端点");
-        var orders = await http.GetAsync<JsonElement>("/api/orders");
+        var orders = await http.GetFullAsync<JsonElement>("/api/orders");
         Console.WriteLine($"      GET /api/orders -> {orders.Status} user={orders.Data.GetProperty("user").GetString()}");
         Console.WriteLine($"         orders = {orders.Data.GetProperty("orders").GetRawText()}");
 
-        var verify = await http.GetAsync<JsonElement>("/api/token/verify");
+        var verify = await http.GetFullAsync<JsonElement>("/api/token/verify");
         Console.WriteLine($"      GET /api/token/verify -> {verify.Status} {verify.Data.GetRawText()}");
 
         // 5) 令牌过期：响应拦截器捕获 401 → 刷新 → 自动重试
@@ -52,7 +52,7 @@ public sealed class BearerTokenExample : IExample
         await session.LoginAsync(ttlSeconds: 1);
         await Task.Delay(TimeSpan.FromMilliseconds(1200));
         Console.WriteLine("      令牌已过期，发起请求——拦截器会自动刷新并重试……");
-        var retried = await http.GetAsync<JsonElement>("/api/orders");
+        var retried = await http.GetFullAsync<JsonElement>("/api/orders");
         Console.WriteLine($"      重试结果 -> {retried.Status} user={retried.Data.GetProperty("user").GetString()}（新令牌取回数据）");
 
         // 6) 登出吊销会话：刷新同样失败，401 最终抛给调用方
@@ -150,10 +150,10 @@ public sealed class BearerTokenExample : IExample
         {
             var response = await _http.PostAsync<JsonElement>($"{DemoAuthApi.LoginPath}?ttl={ttlSeconds}", new { username = "alice", password = "wonderland" });
 
-            Apply(response.Data);
+            Apply(response);
             Console.WriteLine(
                 $"      签发成功 access={Shorten(AccessToken)} refresh={Shorten(RefreshToken)} "
-                + $"expiresIn={response.Data.GetProperty("expiresIn").GetInt32()}s");
+                + $"expiresIn={response.GetProperty("expiresIn").GetInt32()}s");
         }
 
         /// <summary>用刷新令牌换新的一对令牌；同一把信号量保证并发刷新串行，不会把同一个 refresh token 用两次。</summary>
@@ -171,7 +171,7 @@ public sealed class BearerTokenExample : IExample
                 Console.WriteLine("      [刷新] 用 refresh token 轮换新的 access token …");
                 var response = await _http.PostAsync<JsonElement>(DemoAuthApi.RefreshPath, new { refreshToken });
 
-                Apply(response.Data);
+                Apply(response);
                 Console.WriteLine($"      [刷新] 完成，新 access={Shorten(AccessToken)}");
             }
             finally

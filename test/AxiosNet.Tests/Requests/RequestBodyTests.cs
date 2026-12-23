@@ -558,7 +558,7 @@ public sealed class RequestBodyTests
         using var client = new AxiosClient();
 
         var person = new Person("bob", 30);
-        var response = await client.PostAsync<Person>(server.Url + "echo", person);
+        var response = await client.PostFullAsync<Person>(server.Url + "echo", person);
 
         Assert.Equal(person, response.Data);
         var sent = server.Received[0];
@@ -838,7 +838,7 @@ public sealed class RequestBodyTests
         {
             case "GET":
                 await client.GetAsync(server.Url + "x", c => c.Body = new { name = "bob" });
-                await client.GetAsync<JsonElement>(server.Url + "x", c => c.Body = new Dictionary<string, object?> { ["name"] = "bob" });
+                await client.GetFullAsync<JsonElement>(server.Url + "x", c => c.Body = new Dictionary<string, object?> { ["name"] = "bob" });
                 break;
             case "DELETE":
                 await client.DeleteAsync(server.Url + "x", c => c.Body = new { name = "bob" });
@@ -1084,7 +1084,7 @@ public sealed class RequestBodyTests
         {
             case "GET":
                 await client.GetAsync(server.Url + "x", new { name = "bob" });
-                await client.GetAsync<JsonElement>(server.Url + "x", new Dictionary<string, object?> { ["name"] = "bob" });
+                await client.GetFullAsync<JsonElement>(server.Url + "x", new Dictionary<string, object?> { ["name"] = "bob" });
                 break;
             case "DELETE":
                 await client.DeleteAsync(server.Url + "x", new { name = "bob" });

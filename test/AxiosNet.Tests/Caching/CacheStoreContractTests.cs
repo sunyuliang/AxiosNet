@@ -34,8 +34,8 @@ public sealed class CacheStoreContractTests
         var store = new ContractStore();
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(store) });
 
-        var first = await client.GetAsync<Person>(server.Url + "x");
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var first = await client.GetFullAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Received);
         Assert.NotNull(first.Request);
@@ -65,15 +65,15 @@ public sealed class CacheStoreContractTests
             Caching = NewCache(store, TimeSpan.FromMinutes(1))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         // 只推进存储的虚拟时钟：库不维护自己的过期时间，过期判定完全由存储实现。
         store.Advance(TimeSpan.FromMinutes(2));
 
-        var afterExpiry = await client.GetAsync<Person>(server.Url + "x");
+        var afterExpiry = await client.GetFullAsync<Person>(server.Url + "x");
         Assert.NotNull(afterExpiry.Request);
 
-        var immediate = await client.GetAsync<Person>(server.Url + "x");
+        var immediate = await client.GetFullAsync<Person>(server.Url + "x");
         Assert.Null(immediate.Request);
 
         Assert.Equal(2, server.Received.Count);
@@ -87,9 +87,9 @@ public sealed class CacheStoreContractTests
         var store = new ContractStore();
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(store) });
 
-        var a = await client.GetAsync<Person>(server.Url + "a");
-        var b = await client.GetAsync<Person>(server.Url + "b");
-        var aAgain = await client.GetAsync<Person>(server.Url + "a");
+        var a = await client.GetFullAsync<Person>(server.Url + "a");
+        var b = await client.GetFullAsync<Person>(server.Url + "b");
+        var aAgain = await client.GetFullAsync<Person>(server.Url + "a");
 
         // 同 URL 命中；不同 URL 各自成键。
         Assert.Null(aAgain.Request);
@@ -97,7 +97,7 @@ public sealed class CacheStoreContractTests
         Assert.Equal("/b", b.Data!.Name);
 
         // 同一 URL、不同 Authorization：库的默认键带凭据摘要，两者不能串用。
-        var withIdentity = await client.GetAsync<Person>(
+        var withIdentity = await client.GetFullAsync<Person>(
             server.Url + "a",
             config => config.Headers.Set("Authorization", "Bearer alpha"));
 
@@ -122,7 +122,7 @@ public sealed class CacheStoreContractTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(store) });
         var url = server.Url + "flight";
 
-        var requests = Enumerable.Range(0, 4).Select(_ => client.GetAsync<Person>(url)).ToArray();
+        var requests = Enumerable.Range(0, 4).Select(_ => client.GetFullAsync<Person>(url)).ToArray();
 
         // 4 个请求各查一次存储（都未命中），同键只让 1 个真正发出去。
         await WaitUntilAsync(() => store.GetCalls == 4 && server.Received.Count == 1);
@@ -147,11 +147,11 @@ public sealed class CacheStoreContractTests
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(store) });
         var url = server.Url + "x";
 
-        await client.GetAsync<Person>(url);
+        await client.GetFullAsync<Person>(url);
         store.Advance(TimeSpan.FromMinutes(6));
 
-        var revalidated = await client.GetAsync<Person>(url);
-        var hit = await client.GetAsync<Person>(url);
+        var revalidated = await client.GetFullAsync<Person>(url);
+        var hit = await client.GetFullAsync<Person>(url);
 
         Assert.Equal(2, server.Received.Count);
         Assert.Equal("\"v1\"", server.Received[1].Headers["If-None-Match"]);
@@ -180,19 +180,19 @@ public sealed class CacheStoreContractTests
         using var client = new AxiosClient(new AxiosConfig { Caching = cache });
         var url = server.Url + "x";
 
-        await client.GetAsync<Person>(url);
+        await client.GetFullAsync<Person>(url);
 
         var key = store.Keys.Single();
         Assert.True(await cache.RemoveAsync(key));
         Assert.Equal(1, store.RemoveCalls);
 
-        await client.GetAsync<Person>(url);
+        await client.GetFullAsync<Person>(url);
         Assert.Equal(2, server.Received.Count);
 
         await cache.ClearAsync();
         Assert.Equal(1, store.ClearCalls);
 
-        await client.GetAsync<Person>(url);
+        await client.GetFullAsync<Person>(url);
         Assert.Equal(3, server.Received.Count);
     }
 
@@ -203,14 +203,14 @@ public sealed class CacheStoreContractTests
         var store = new ContractStore { Capacity = 1 };
         using var client = new AxiosClient(new AxiosConfig { Caching = NewCache(store) });
 
-        await client.GetAsync<Person>(server.Url + "a");
+        await client.GetFullAsync<Person>(server.Url + "a");
 
         // 写第二条时容量已满：由存储自己决定驱逐哪一条（库的 MaxEntries 只作用于内置存储）。
-        await client.GetAsync<Person>(server.Url + "b");
+        await client.GetFullAsync<Person>(server.Url + "b");
         Assert.Equal(1, store.Evictions);
 
         // 被驱逐的键回到「未命中」，正常回源并重新落库（再驱逐当前那一条）。
-        await client.GetAsync<Person>(server.Url + "a");
+        await client.GetFullAsync<Person>(server.Url + "a");
 
         Assert.Equal(3, server.Received.Count);
         Assert.Equal(3, store.SetCalls);

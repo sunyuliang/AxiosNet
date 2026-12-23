@@ -242,7 +242,7 @@ public sealed class ConnectionPoolTests
             new AxiosConfig { BaseAddress = server.Url },
             poolOptions: new ConnectionPoolOptions { Decompression = DecompressionMethods.GZip });
 
-        Assert.Equal("hello-compression", (await gzipClient.GetAsync<string>("gzip")).Data);
+        Assert.Equal("hello-compression", (await gzipClient.GetFullAsync<string>("gzip")).Data);
         Assert.Equal("gzip", seenEncoding["gzip"]);
 
         // 只开 br：gzip 正文原样交付（客户端没宣告、也不解 gzip）。
@@ -250,7 +250,7 @@ public sealed class ConnectionPoolTests
             new AxiosConfig { BaseAddress = server.Url },
             poolOptions: new ConnectionPoolOptions { Decompression = DecompressionMethods.Brotli });
 
-        Assert.Equal(compressed, (await brotliClient.GetAsync<byte[]>("brotli")).Data);
+        Assert.Equal(compressed, (await brotliClient.GetFullAsync<byte[]>("brotli")).Data);
         Assert.Equal("br", seenEncoding["brotli"]);
 
         // 总开关关掉时算法集合不生效：既不宣告也不解压。
@@ -262,7 +262,7 @@ public sealed class ConnectionPoolTests
                 Decompression = DecompressionMethods.GZip
             });
 
-        Assert.Equal(compressed, (await offClient.GetAsync<byte[]>("off")).Data);
+        Assert.Equal(compressed, (await offClient.GetFullAsync<byte[]>("off")).Data);
         Assert.Null(seenEncoding["off"]);
     }
 
@@ -284,7 +284,7 @@ public sealed class ConnectionPoolTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<string>("bad-gzip"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<string>("bad-gzip"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.IsType<InvalidDataException>(ex.Cause);
@@ -310,7 +310,7 @@ public sealed class ConnectionPoolTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var response = await client.GetAsync<Stream>("bad-gzip-stream", c => c.ResponseType = ResponseType.Stream);
+        var response = await client.GetFullAsync<Stream>("bad-gzip-stream", c => c.ResponseType = ResponseType.Stream);
         await using var stream = response.Data!;
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() => stream.CopyToAsync(new MemoryStream()));
@@ -331,7 +331,7 @@ public sealed class ConnectionPoolTests
         });
         using var client = new AxiosClient(pool: pool);
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<JsonElement>("http://127.0.0.1:9555/x"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<JsonElement>("http://127.0.0.1:9555/x"));
 
         // 声明长度已读满后的探测读抛出解压损坏，与普通读取路径同口径归 ERR_BAD_RESPONSE。
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
@@ -392,8 +392,8 @@ public sealed class ConnectionPoolTests
                 }
             });
 
-        var first = await client.GetAsync<string>("a");
-        var second = await client.GetAsync<string>("b");
+        var first = await client.GetFullAsync<string>("a");
+        var second = await client.GetFullAsync<string>("b");
 
         Assert.Equal("ok", first.Data);
         Assert.Equal("ok", second.Data);
@@ -682,7 +682,7 @@ public sealed class ConnectionPoolTests
 
         // 驱逐后再次请求可以透明地重建节点：租约累计数只增不减，多出来的这一条只能来自重建后的节点。
         var leasesBefore = pool.GetStatistics().TotalLeases;
-        var response = await client.GetAsync<JsonElement>(server.Url);
+        var response = await client.GetFullAsync<JsonElement>(server.Url);
         Assert.Equal(200, response.Status);
         Assert.True(
             pool.GetStatistics().TotalLeases > leasesBefore,
@@ -744,7 +744,7 @@ public sealed class ConnectionPoolTests
 
         // 共享池仍然可用
         using var anotherClient = new AxiosClient(pool: sharedPool);
-        var response = await anotherClient.GetAsync<JsonElement>(server.Url);
+        var response = await anotherClient.GetFullAsync<JsonElement>(server.Url);
         Assert.Equal(200, response.Status);
     }
 

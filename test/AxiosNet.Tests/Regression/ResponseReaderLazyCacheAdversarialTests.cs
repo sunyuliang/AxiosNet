@@ -251,7 +251,7 @@ public sealed class ResponseReaderLazyCacheAdversarialTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Dictionary<string, int>>("x", c =>
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Dictionary<string, int>>("x", c =>
             c.Serialization.TransformResponse.Add((_, _) => throw new InvalidOperationException("boom"))));
 
         Assert.Equal(AxiosException.ErrBadResponse, error.Code);

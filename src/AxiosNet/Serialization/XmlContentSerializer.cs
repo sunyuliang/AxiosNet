@@ -16,7 +16,7 @@ namespace AxiosNet.Serialization;
 /// new AxiosClient(new AxiosConfig { Serialization = { BodySerializers = new ContentSerializerRegistry { Default = XmlContentSerializer.Instance } } });  // 实例默认
 ///
 /// await http.PostAsync("orders", order);                 // 头自动是 application/xml
-/// var order = (await http.GetAsync&lt;Order&gt;("orders/1")).Data;
+/// var order = await http.GetAsync&lt;Order&gt;("orders/1");
 /// </code>
 /// </example>
 /// <remarks>目标类型必须有公开无参构造，只序列化公开可读写成员；基础类型不经过这里；<c>dynamic</c> 不支持；依赖运行时反射，不支持 Native AOT。</remarks>

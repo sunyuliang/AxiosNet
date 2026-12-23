@@ -23,7 +23,7 @@ public sealed class CompatIntegrationTests
         using var server = MiniServer.Start((_, _, _, _) => (200, "application/json", Utf8.Text("{\"name\":\"ada\",\"age\":36}")));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("ada", response.Data!.Name);
         Assert.Equal(36, response.Data.Age);
@@ -55,7 +55,7 @@ public sealed class CompatIntegrationTests
             Resilience = { Retry = { Policy = RetryPolicy.Constant(2, TimeSpan.Zero) } }
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("ok", response.Data!.Name);
         Assert.Equal(2, server.Methods.Count);
@@ -70,8 +70,8 @@ public sealed class CompatIntegrationTests
             Caching = new AxiosCache(new AxiosCacheOptions { TimeToLive = TimeSpan.FromMinutes(1) })
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Single(server.Methods);
     }
@@ -147,7 +147,7 @@ public sealed class CompatIntegrationTests
         var events = new List<AxiosProgressEvent>();
         using var client = new AxiosClient();
 
-        await client.GetAsync<Person>(server.Url + "x", c => c.Observability.OnDownloadProgress = events.Add);
+        await client.GetFullAsync<Person>(server.Url + "x", c => c.Observability.OnDownloadProgress = events.Add);
 
         // 下载侧计量挂在 ProgressReadStream 上，netstandard2.0 没有 Stream.ReadAsync(Memory) 虚方法，
         // 调用要靠扩展方法转回数组重载才会落到重写实现上；这里就是那条链路的端到端证据。
@@ -189,7 +189,7 @@ public sealed class CompatIntegrationTests
         var captured = Array.Empty<byte>();
         using var client = new AxiosClient();
 
-        await client.GetAsync<Person>(
+        await client.GetFullAsync<Person>(
             server.Url + "x",
             c => c.Observability.OnRawResponse = (_, bytes) => captured = bytes.ToArray());
 
@@ -217,7 +217,7 @@ public sealed class CompatIntegrationTests
             return r;
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(new[] { "request", "response" }, order);
         Assert.Equal("intercepted", server.Traces.First());
@@ -256,7 +256,7 @@ public sealed class CompatIntegrationTests
             Resilience = { Hedging = { MaxHedges = 1, Delay = TimeSpan.Zero } }
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal("hedged", response.Data!.Name);
 
@@ -312,7 +312,7 @@ public sealed class CompatIntegrationTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(payload, response.Data!.Name);
     }
@@ -333,7 +333,7 @@ public sealed class CompatIntegrationTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "x");
+        var response = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 兼容资产把 AutomaticDecompression 映射到 HttpClientHandler，由它宣告 Accept-Encoding 并解压。
         Assert.Equal("zipped", response.Data!.Name);

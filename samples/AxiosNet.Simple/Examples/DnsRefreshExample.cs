@@ -115,8 +115,8 @@ public sealed class DnsRefreshExample : IExample
     /// <summary>发一次请求并返回服务端自报的端口，用来观察这次连接落到了哪个实例。</summary>
     private static async Task<int> RequestAsync(AxiosClient client)
     {
-        var response = await client.GetAsync<WhoAmI>(Url).ConfigureAwait(false);
-        return response.Data?.Port ?? throw new InvalidOperationException("响应里没有 port 字段");
+        var who = await client.GetAsync<WhoAmI>(Url).ConfigureAwait(false);
+        return who?.Port ?? throw new InvalidOperationException("响应里没有 port 字段");
     }
 
     /// <summary>可变的「DNS 记录」：切换端口等价于改 A 记录。</summary>

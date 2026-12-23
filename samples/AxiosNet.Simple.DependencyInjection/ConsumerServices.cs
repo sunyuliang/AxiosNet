@@ -11,8 +11,7 @@ sealed class CoreConsumerService(AxiosClient client)
     /// <summary>按 ID 取用户：注入的是核心 <see cref="AxiosClient"/> 单例，直接用它的强类型 GET。</summary>
     public async Task<UserProfile> GetUserAsync(long id)
     {
-        var response = await client.GetAsync<UserProfile>($"api/users/{id}");
-        return response.Data!;
+        return await client.GetAsync<UserProfile>($"api/users/{id}");
     }
 }
 

@@ -27,7 +27,7 @@ public sealed class ResponseTypeTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>(server.Url + "users/1");
+        var response = await client.GetFullAsync<Person>(server.Url + "users/1");
 
         Assert.Equal(200, response.Status);
         Assert.Equal("OK", response.StatusText);
@@ -93,7 +93,7 @@ public sealed class ResponseTypeTests
         using var client = new AxiosClient();
         var payload = new byte[] { 0, 1, 2, 250, 255 };
 
-        var response = await client.PostAsync<byte[]>(
+        var response = await client.PostFullAsync<byte[]>(
             server.Url + "bytes",
             payload,
             c => c.ResponseType = ResponseType.ArrayBuffer);
@@ -122,7 +122,7 @@ public sealed class ResponseTypeTests
             new TestResponse(Body: Encoding.UTF8.GetBytes("hello world"), ContentType: "text/plain; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "ping");
+        var response = await client.GetFullAsync<string>(server.Url + "ping");
 
         Assert.Equal("hello world", response.Data);
     }
@@ -135,7 +135,7 @@ public sealed class ResponseTypeTests
             new TestResponse(Body: Encoding.UTF8.GetBytes("\"hello\""), ContentType: "application/json; charset=utf-8"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url);
+        var response = await client.GetFullAsync<string>(server.Url);
 
         Assert.Equal("\"hello\"", response.Data);
     }
@@ -167,7 +167,7 @@ public sealed class ResponseTypeTests
         await using var server = TestHttpServer.Start(_ => new TestResponse(Body: Array.Empty<byte>(), ContentType: "application/octet-stream"));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url);
+        var response = await client.GetFullAsync<Stream>(server.Url);
         await using var stream = response.Data!;
 
         var buffer = new MemoryStream();
@@ -185,7 +185,7 @@ public sealed class ResponseTypeTests
             ContentType: "application/json"));
         using var client = new AxiosClient();
 
-        var response = await client.HeadAsync<Stream>(server.Url);
+        var response = await client.HeadFullAsync<Stream>(server.Url);
         await using var stream = response.Data!;
 
         var buffer = new MemoryStream();
@@ -229,7 +229,7 @@ public sealed class ResponseTypeTests
             using var client = new AxiosClient();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
-            var response = await client.GetAsync<byte[]>($"http://127.0.0.1:{port}/x", cancellationToken: cts.Token);
+            var response = await client.GetFullAsync<byte[]>($"http://127.0.0.1:{port}/x", cancellationToken: cts.Token);
 
             Assert.Equal(200, response.Status);
             Assert.Equal(expected, response.Data);
@@ -251,7 +251,7 @@ public sealed class ResponseTypeTests
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         try
         {
-            var response = await client.GetAsync<Stream>(server.Url + "files/report.bin");
+            var response = await client.GetFullAsync<Stream>(server.Url + "files/report.bin");
 
             Assert.Equal(200, response.Status);
             Assert.IsAssignableFrom<Stream>(response.Data);
@@ -291,7 +291,7 @@ public sealed class ResponseTypeTests
         await using var server = TestHttpServer.Start(Binary);
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "files/report.bin");
+        var response = await client.GetFullAsync<Stream>(server.Url + "files/report.bin");
         await using var stream = response.Data!;
 
         // 同步 Read 也要读到完整正文。
@@ -312,7 +312,7 @@ public sealed class ResponseTypeTests
         await using var server = TestHttpServer.Start(Binary);
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<byte[]>(server.Url + "files/small.bin");
+        var response = await client.GetFullAsync<byte[]>(server.Url + "files/small.bin");
         Assert.Equal(Payload, response.Data);
 
         // 或非泛型 + ArrayBuffer，Data 也是 byte[]
@@ -328,7 +328,7 @@ public sealed class ResponseTypeTests
 
         for (var i = 0; i < 3; i++)
         {
-            var response = await client.GetAsync<Stream>(server.Url + "files/report.bin");
+            var response = await client.GetFullAsync<Stream>(server.Url + "files/report.bin");
             await using var stream = response.Data!;
 
             // 边读边丢，模拟落盘/转发
@@ -352,7 +352,7 @@ public sealed class ResponseTypeTests
             }));
 
         using var client = new AxiosClient();
-        var response = await client.GetAsync<Stream>(server.Url + "files/1");
+        var response = await client.GetFullAsync<Stream>(server.Url + "files/1");
 
         var disposition = ContentDispositionHeaderValue.Parse(response.GetHeader("Content-Disposition")!);
         var fileName = (disposition.FileNameStar ?? disposition.FileName ?? string.Empty).Trim('"');
@@ -375,7 +375,7 @@ public sealed class ResponseTypeTests
 
         using var client = new AxiosClient();
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Stream>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Stream>(
             server.Url + "files/slow.bin",
             c =>
             {
@@ -395,7 +395,7 @@ public sealed class ResponseTypeTests
 
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<string>(server.Url + "text", c => c.ResponseType = ResponseType.Text);
+        var response = await client.GetFullAsync<string>(server.Url + "text", c => c.ResponseType = ResponseType.Text);
 
         Assert.Equal("hello", response.Data);
         Assert.Equal("hello", response.Data);

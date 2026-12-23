@@ -4,9 +4,13 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/)。版本号沿用 [Semantic Versioning](https://semver.org/) 的 `主.次.修订` 形式，但 **`1.x` 内允许带破坏性变更**：破坏性项单独写进「Changed (Breaking)」并在 `docs/breaking-changes-*.md` 给出迁移对照，**不发 2.0**——这个库的实际使用面小、迭代快，一次迁移文档比一个没人敢跳的大版本号更有用。
 
-> **说明：本文件从 `1.5.0` 起建立，此前版本未追述。** 更早的历史（`1.4.x` 及以前）请以 git 提交历史为准；`1.x → 1.5` 的完整迁移对照见 [`docs/breaking-changes-1.5.md`](docs/breaking-changes-1.5.md)（英文：[`docs/breaking-changes-1.5.en.md`](docs/breaking-changes-1.5.en.md)），`1.7 → 1.8` 见 [`docs/breaking-changes-1.8.md`](docs/breaking-changes-1.8.md)（英文：[`docs/breaking-changes-1.8.en.md`](docs/breaking-changes-1.8.en.md)）。每个条目只记录能从版本 tag 与对应提交中取证的改动。
+> **说明：本文件从 `1.5.0` 起建立，此前版本未追述。** 更早的历史（`1.4.x` 及以前）请以 git 提交历史为准；`1.x → 1.5` 的完整迁移对照见 [`docs/breaking-changes-1.5.md`](docs/breaking-changes-1.5.md)（英文：[`docs/breaking-changes-1.5.en.md`](docs/breaking-changes-1.5.en.md)），`1.7 → 1.8` 见 [`docs/breaking-changes-1.8.md`](docs/breaking-changes-1.8.md)（英文：[`docs/breaking-changes-1.8.en.md`](docs/breaking-changes-1.8.en.md)），`1.8 → 1.9` 见 [`docs/breaking-changes-1.9.md`](docs/breaking-changes-1.9.md)（英文：[`docs/breaking-changes-1.9.en.md`](docs/breaking-changes-1.9.en.md)）。每个条目只记录能从版本 tag 与对应提交中取证的改动。
 
 ## [Unreleased]
+
+### Changed (Breaking)
+
+- 泛型快捷方法默认只交付正文：`GetAsync<T>` / `PostAsync<T>` 等十个动词的泛型重载（`AxiosClient` 与 `Axios` 门面，实例 31 + 31、门面 24 + 24 个）现在返回 `Task<T>`，正文为空时返回 `default(T)`；要状态码 / 响应头 / 请求消息改用新增的 `XxxFullAsync<T>`（返回 `Task<AxiosResponse<T>>`）。非泛型 `GetAsync(url)` 与通用入口 `RequestAsync` / `RequestFullAsync` 不变。迁移见 [`docs/breaking-changes-1.9.md`](docs/breaking-changes-1.9.md)（英文：[`docs/breaking-changes-1.9.en.md`](docs/breaking-changes-1.9.en.md)）。
 
 ### Fixed
 

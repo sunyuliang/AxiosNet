@@ -42,7 +42,7 @@ public sealed class CacheEntryExportTests
             },
             handler: new MultiValueHandler());
 
-        var response = await client.GetAsync<Person>(Url);
+        var response = await client.GetFullAsync<Person>(Url);
         var after = DateTimeOffset.UtcNow;
 
         Assert.Equal("cached", response.Data!.Name);
@@ -168,8 +168,8 @@ public sealed class CacheEntryExportTests
 
         using var client = new AxiosClient(handler: new MultiValueHandler());
 
-        var withHeaders = await client.GetAsync<Person>(Url, c => c.ShortCircuit = merged);
-        var withoutHeaders = await client.GetAsync<Person>(Url, c => c.ShortCircuit = withoutSingle);
+        var withHeaders = await client.GetFullAsync<Person>(Url, c => c.ShortCircuit = merged);
+        var withoutHeaders = await client.GetFullAsync<Person>(Url, c => c.ShortCircuit = withoutSingle);
 
         // 响应头逐项一致（Age 会按各自的交付时刻推进，另行容忍 1 秒）。
         Assert.Equal(
@@ -214,9 +214,9 @@ public sealed class CacheEntryExportTests
             TimeToLive = TimeSpan.FromMinutes(5)
         }));
 
-        var builtInFirst = await builtInClient.GetAsync<Person>(Url);
-        var roundTripFirst = await roundTripClient.GetAsync<Person>(Url);
-        var degradedFirst = await degradedClient.GetAsync<Person>(Url);
+        var builtInFirst = await builtInClient.GetFullAsync<Person>(Url);
+        var roundTripFirst = await roundTripClient.GetFullAsync<Person>(Url);
+        var degradedFirst = await degradedClient.GetFullAsync<Person>(Url);
 
         Assert.Equal("cached", builtInFirst.Data!.Name);
         Assert.Equal("cached", roundTripFirst.Data!.Name);
@@ -226,9 +226,9 @@ public sealed class CacheEntryExportTests
         // Age 按秒取整：让到缓存里停留的时间跨过 1 秒，退化与不退化才分得开。
         await Task.Delay(1100);
 
-        var builtInHit = await builtInClient.GetAsync<Person>(Url);
-        var roundTripHit = await roundTripClient.GetAsync<Person>(Url);
-        var degradedHit = await degradedClient.GetAsync<Person>(Url);
+        var builtInHit = await builtInClient.GetFullAsync<Person>(Url);
+        var roundTripHit = await roundTripClient.GetFullAsync<Person>(Url);
+        var degradedHit = await degradedClient.GetFullAsync<Person>(Url);
 
         // 三条都是命中：没有发出请求。
         Assert.Null(builtInHit.Request);

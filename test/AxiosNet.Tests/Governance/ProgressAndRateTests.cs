@@ -124,7 +124,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient(defaults: new AxiosConfig(), handler: new FixedLengthHandler(body, declaredLength: 0));
 
         var events = new List<AxiosProgressEvent>();
-        var response = await client.GetAsync<byte[]>(
+        var response = await client.GetFullAsync<byte[]>(
             "http://fixed.local/blob",
             c => c.Observability.OnDownloadProgress = events.Add);
 
@@ -181,7 +181,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var events = new List<AxiosProgressEvent>();
-        await client.GetAsync<byte[]>(server.Url + "chunked", c => c.Observability.OnDownloadProgress = events.Add);
+        await client.GetFullAsync<byte[]>(server.Url + "chunked", c => c.Observability.OnDownloadProgress = events.Add);
 
         Assert.NotEmpty(events);
         Assert.All(events, e => Assert.Null(e.Total));
@@ -222,7 +222,7 @@ public sealed class ProgressAndRateTests
 
         var events = new List<AxiosProgressEvent>();
 
-        await client.GetAsync<byte[]>(server.Url + "file", c =>
+        await client.GetFullAsync<byte[]>(server.Url + "file", c =>
             c.Observability.OnDownloadProgress = events.Add);
 
         Assert.NotEmpty(events);
@@ -379,7 +379,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var watch = Stopwatch.StartNew();
-        var response = await client.GetAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = rate);
+        var response = await client.GetFullAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = rate);
         watch.Stop();
 
         Assert.Equal(size, response.Data!.Length);
@@ -425,7 +425,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var events = new List<AxiosProgressEvent>();
-        await client.GetAsync<byte[]>(server.Url + "file", c =>
+        await client.GetFullAsync<byte[]>(server.Url + "file", c =>
         {
             c.Transport.MaxRate = rate;
             c.Observability.OnDownloadProgress = events.Add;
@@ -446,7 +446,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var events = new List<AxiosProgressEvent>();
-        var response = await client.GetAsync<Stream>(server.Url + "file", c =>
+        var response = await client.GetFullAsync<Stream>(server.Url + "file", c =>
             c.Observability.OnDownloadProgress = events.Add);
 
         // 返回流时还没开始读，进度可能为 0 条
@@ -470,7 +470,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var stopwatch = Stopwatch.StartNew();
-        var response = await client.GetAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = rate);
+        var response = await client.GetFullAsync<byte[]>(server.Url + "file", c => c.Transport.MaxRate = rate);
         stopwatch.Stop();
 
         Assert.Equal(size, response.Data!.Length);
@@ -491,7 +491,7 @@ public sealed class ProgressAndRateTests
         using var client = new AxiosClient();
 
         var events = new List<AxiosProgressEvent>();
-        var response = await client.GetAsync<Stream>(server.Url + "file", c =>
+        var response = await client.GetFullAsync<Stream>(server.Url + "file", c =>
             c.Observability.OnDownloadProgress = events.Add);
 
         await using var stream = response.Data!;
@@ -523,7 +523,7 @@ public sealed class ProgressAndRateTests
         await using var server = TestHttpServer.Start(_ => Binary(size));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "file", c => c.Transport.MaxRate = rate);
+        var response = await client.GetFullAsync<Stream>(server.Url + "file", c => c.Transport.MaxRate = rate);
 
         var stopwatch = Stopwatch.StartNew();
         await using var stream = response.Data!;
@@ -557,7 +557,7 @@ public sealed class ProgressAndRateTests
         await using var server = TestHttpServer.Start(_ => Binary(size));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Stream>(server.Url + "file", c => c.Transport.MaxRate = rate);
+        var response = await client.GetFullAsync<Stream>(server.Url + "file", c => c.Transport.MaxRate = rate);
         await using var stream = response.Data!;
 
         // 模拟「响应已就绪，但调用方隔了一段时间才开始读」。
@@ -608,7 +608,7 @@ public sealed class ProgressAndRateTests
 
         var done = new List<AxiosProgressEvent>();
 
-        await client.GetAsync<byte[]>(server.Url + "file", c =>
+        await client.GetFullAsync<byte[]>(server.Url + "file", c =>
             c.Observability.OnDownloadProgress = e =>
             {
                 if (e.Loaded >= size)
@@ -675,7 +675,7 @@ public sealed class ProgressAndRateTests
         await using var server = TestHttpServer.Start(_ => Binary(1024));
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<byte[]>(server.Url + "file");
+        var response = await client.GetFullAsync<byte[]>(server.Url + "file");
 
         Assert.Equal(1024, response.Data!.Length);
     }

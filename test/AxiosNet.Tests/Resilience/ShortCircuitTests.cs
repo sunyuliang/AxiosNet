@@ -36,8 +36,8 @@ public sealed class ShortCircuitTests
             Headers = new Dictionary<string, string> { ["X-Cache"] = "HIT" }
         };
 
-        var typed = await client.GetAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = reply);
-        var text = await client.GetAsync<string>(server.Url + "users/1", c => c.ShortCircuit = reply);
+        var typed = await client.GetFullAsync<Person>(server.Url + "users/1", c => c.ShortCircuit = reply);
+        var text = await client.GetFullAsync<string>(server.Url + "users/1", c => c.ShortCircuit = reply);
 
         Assert.Empty(server.Received);
         Assert.Equal("cached", typed.Data!.Name);
@@ -65,7 +65,7 @@ public sealed class ShortCircuitTests
             return config;
         });
 
-        var response = await client.GetAsync<Person>(server.Url + "users/1");
+        var response = await client.GetFullAsync<Person>(server.Url + "users/1");
 
         Assert.Empty(server.Received);
         Assert.Equal("from-interceptor", response.Data!.Name);
@@ -82,12 +82,12 @@ public sealed class ShortCircuitTests
             ShortCircuit = AxiosShortCircuit.From(new Person("stale", 0))
         });
 
-        var fromServer = await mocked.GetAsync<Person>(server.Url + "users/1");
+        var fromServer = await mocked.GetFullAsync<Person>(server.Url + "users/1");
         Assert.Equal("server", fromServer.Data!.Name);
 
         // 回放 response.Config 也不重放那次短路：否则这条请求会永远不发出去
         using var client = new AxiosClient();
-        var shortCircuited = await client.GetAsync<Person>(server.Url + "users/1", c =>
+        var shortCircuited = await client.GetFullAsync<Person>(server.Url + "users/1", c =>
             c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 7)));
 
         var replayed = await client.RequestAsync<Person>(shortCircuited.Config!);
@@ -118,7 +118,7 @@ public sealed class ShortCircuitTests
         var held = client.GetAsync(server.Url + "slow");
         await WaitForAsync(() => server.Received.Count == 1);
 
-        var cached = await client.GetAsync<Person>(server.Url + "cached", c =>
+        var cached = await client.GetFullAsync<Person>(server.Url + "cached", c =>
             c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 1)));
 
         release.SetResult();
@@ -172,7 +172,7 @@ public sealed class ShortCircuitTests
         Assert.Equal(AxiosCircuitState.Open, breaker.GetState($"127.0.0.1:{server.Port}"));
 
         // 熔断打开后短路仍然成立：它不经过发送阶段，也就没有「要不要放行」这一步
-        var cached = await client.GetAsync<Person>(server.Url + "users/1", c =>
+        var cached = await client.GetFullAsync<Person>(server.Url + "users/1", c =>
             c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 1)));
 
         Assert.Equal("cached", cached.Data!.Name);
@@ -191,7 +191,7 @@ public sealed class ShortCircuitTests
             => data is Person person ? person with { Age = 99 } : data;
 
         // Body 是「正文」：与网络路径一样过 transformResponse
-        var fromBody = await client.GetAsync<Person>(url, c =>
+        var fromBody = await client.GetFullAsync<Person>(url, c =>
         {
             c.ShortCircuit = AxiosShortCircuit.Json("""{"name":"a","age":1}""");
             c.Serialization.TransformResponse.Add(Bump);
@@ -201,7 +201,7 @@ public sealed class ShortCircuitTests
 
         // Data 是「已成型的结果」：再加工一次等于让 transform 执行次数取决于缓存状态
         var stub = new Person("b", 1);
-        var fromData = await client.GetAsync<Person>(url, c =>
+        var fromData = await client.GetFullAsync<Person>(url, c =>
         {
             c.ShortCircuit = AxiosShortCircuit.From(stub);
             c.Serialization.TransformResponse.Add(Bump);
@@ -216,7 +216,7 @@ public sealed class ShortCircuitTests
         using var client = new AxiosClient();
         const string url = "http://127.0.0.1:9/never";
 
-        var thrown = await Record.ExceptionAsync(() => client.GetAsync<Person>(url, c =>
+        var thrown = await Record.ExceptionAsync(() => client.GetFullAsync<Person>(url, c =>
         {
             c.ShortCircuit = AxiosShortCircuit.Json("""{"name":"a","age":1}""", 418);
             c.Serialization.TransformResponse.Add((_, _) => throw new ShortCircuitCustomException());
@@ -252,7 +252,7 @@ public sealed class ShortCircuitTests
             return response;
         });
 
-        var response = await client.GetAsync<Person>("http://127.0.0.1:9/never", c =>
+        var response = await client.GetFullAsync<Person>("http://127.0.0.1:9/never", c =>
             c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 1)));
 
         Assert.Equal(1, seen);
@@ -293,7 +293,7 @@ public sealed class ShortCircuitTests
             response => response,
             _ => new AxiosResponse { Status = 200, Data = new Person("fallback", 1) });
 
-        var recovered = await client.GetAsync<Person>(url, c =>
+        var recovered = await client.GetFullAsync<Person>(url, c =>
             c.ShortCircuit = new AxiosShortCircuit { Status = 500 });
 
         Assert.Equal("fallback", recovered.Data!.Name);
@@ -304,7 +304,7 @@ public sealed class ShortCircuitTests
     {
         using var client = new AxiosClient();
 
-        var response = await client.GetAsync<Person>("http://127.0.0.1:9/never", c =>
+        var response = await client.GetFullAsync<Person>("http://127.0.0.1:9/never", c =>
         {
             c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 1), status: 304);
             c.ValidateStatus = status => status is >= 200 and < 400;
@@ -325,8 +325,8 @@ public sealed class ShortCircuitTests
         var body = new byte[] { 1, 2, 3 };
         var reply = new AxiosShortCircuit { Body = body, ContentType = "application/octet-stream" };
 
-        var first = await client.GetAsync<byte[]>(url, c => c.ShortCircuit = reply);
-        var second = await client.GetAsync<byte[]>(url, c => c.ShortCircuit = reply);
+        var first = await client.GetFullAsync<byte[]>(url, c => c.ShortCircuit = reply);
+        var second = await client.GetFullAsync<byte[]>(url, c => c.ShortCircuit = reply);
 
         // 每份响应都是独立对象：缓存条目不该被某一次调用的写入污染
         Assert.NotSame(first.Data, second.Data);
@@ -342,8 +342,8 @@ public sealed class ShortCircuitTests
 
         var reply = AxiosShortCircuit.Json("""{"name":"cached","age":1}""");
 
-        var first = await client.GetAsync<Stream>(url, c => c.ShortCircuit = reply);
-        var second = await client.GetAsync<Stream>(url, c => c.ShortCircuit = reply);
+        var first = await client.GetFullAsync<Stream>(url, c => c.ShortCircuit = reply);
+        var second = await client.GetFullAsync<Stream>(url, c => c.ShortCircuit = reply);
 
         // 每次新建：缓存里的字节数组不随某一条流的所有权漂移
         Assert.NotSame(first.Data, second.Data);
@@ -366,7 +366,7 @@ public sealed class ShortCircuitTests
         var reply = new AxiosShortCircuit { Body = new byte[] { 1, 2, 3, 4 }, ContentType = "application/octet-stream" };
 
         // 命中短路不能豁免体积上限：同一份配置，行为不该取决于有没有发请求
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<byte[]>(
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<byte[]>(
             url,
             c =>
             {
@@ -390,7 +390,7 @@ public sealed class ShortCircuitTests
         var reply = new AxiosShortCircuit { Data = owned };
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<Person>("http://127.0.0.1:9/never", c => c.ShortCircuit = reply));
+            client.GetFullAsync<Person>("http://127.0.0.1:9/never", c => c.ShortCircuit = reply));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
 
@@ -436,7 +436,7 @@ public sealed class ShortCircuitTests
         cts.Cancel();
 
         // 同一个调用点，短路与否不该改变「已取消」的结论
-        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(
+        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(
             "http://127.0.0.1:9/never",
             c => c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 1)),
             cts.Token));
@@ -450,7 +450,7 @@ public sealed class ShortCircuitTests
         using var client = new AxiosClient();
 
         // 与「responseType 与泛型参数不匹配」同一个错误码：延迟到 Data getter 抛会炸得很远
-        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(
+        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(
             "http://127.0.0.1:9/never",
             c => c.ShortCircuit = AxiosShortCircuit.From("not a person")));
 
@@ -470,7 +470,7 @@ public sealed class ShortCircuitTests
     {
         using var client = new AxiosClient();
 
-        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(
+        var failed = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(
             "http://127.0.0.1:9/never",
             c => c.ShortCircuit = AxiosShortCircuit.Json("""{"name":"ok","age":"not-an-int"}""")));
 
@@ -494,7 +494,7 @@ public sealed class ShortCircuitTests
             Headers = new Dictionary<string, string> { ["Content-Type"] = "text/plain; charset=utf-8" }
         };
 
-        var response = await client.GetAsync<string>("http://127.0.0.1:9/never", c => c.ShortCircuit = reply);
+        var response = await client.GetFullAsync<string>("http://127.0.0.1:9/never", c => c.ShortCircuit = reply);
 
         Assert.Equal("café", response.Data);
         Assert.Equal("text/plain; charset=iso-8859-1", response.GetHeader("Content-Type"));
@@ -553,7 +553,7 @@ public sealed class ShortCircuitTests
             Headers = new Dictionary<string, string> { ["Content-Disposition"] = "attachment; filename=\"报表.json\"" }
         };
 
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             "http://127.0.0.1:9/never",
             c => c.ShortCircuit = reply);
 
@@ -570,7 +570,7 @@ public sealed class ShortCircuitTests
         using var probe = new TelemetryProbe(server.Port, path);
 
         using var client = new AxiosClient();
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             server.Url + path,
             c => c.ShortCircuit = AxiosShortCircuit.From(new Person("cached", 7)));
 

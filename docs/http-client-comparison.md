@@ -85,7 +85,7 @@ OpenAPI 代码生成 + 遥测**五层，这也是功能表里差距的来源。
 
 | 能力 | **AxiosNet** | HttpClient | Refit | RestSharp | Flurl |
 | --- | --- | --- | --- | --- | --- |
-| 强类型反序列化 | `GetAsync<T>` | `GetFromJsonAsync<T>` | 接口返回类型 | `ExecuteAsync<T>` | `GetJsonAsync<T>` |
+| 强类型反序列化 | `GetAsync<T>`（正文）/ `GetFullAsync<T>`（完整响应） | `GetFromJsonAsync<T>` | 接口返回类型 | `ExecuteAsync<T>` | `GetJsonAsync<T>` |
 | 原文 / `dynamic` / `JsonElement` | **`string` / `dynamic` / `JsonElement` / `byte[]` 均有对应重载** | 需自己处理 | 需自己处理 | 需自己处理 | 需自己处理 |
 | 声明式端点 | **模型式 + 接口式** | 无 | 接口 + 特性（源生成/反射两档） | 无 | 无 |
 | OpenAPI 导入生成客户端 | **内置 `axiosnet-gen`** | 无 | 无（需第三方 Refitter） | 无 | 无 |
@@ -268,7 +268,7 @@ var http = Axios.Create(c =>
     c.BaseAddress = "https://api.example.com/";
     c.Timeout = TimeSpan.FromSeconds(10);
 });
-var user = (await http.GetAsync<User>("users/1")).Data;
+var user = await http.GetAsync<User>("users/1");
 ```
 
 ### 5.1 Flurl 的「省」省在哪：一个带查询参数、鉴权与超时的例子
@@ -313,7 +313,7 @@ var users = await "https://api.example.com/users"
     .GetJsonAsync<List<User>>(cancellationToken: ct);
 
 // AxiosNet：配置对象集中表达，Params 与 Headers 是一个对象的两个字段
-var response = await http.GetAsync<List<User>>("users", c =>
+var users = await http.GetAsync<List<User>>("users", c =>
 {
     c.Params = new { page = 2, tags = new[] { "dev", "ops" } };
     c.Headers.Set("Authorization", $"Bearer {token}");
@@ -375,7 +375,7 @@ const { data: users } = await axios.get('https://api.example.com/users', {
 
 ```csharp
 // AxiosNet：同一个配置对象模型的 C# 版本
-var response = await http.GetAsync<List<User>>("users", c =>
+var users = await http.GetAsync<List<User>>("users", c =>
 {
     c.Params = new { page = 2, tags = new[] { "dev", "ops" } };   // 同样是 tags[]=...
     c.Headers.Set("Authorization", $"Bearer {token}");

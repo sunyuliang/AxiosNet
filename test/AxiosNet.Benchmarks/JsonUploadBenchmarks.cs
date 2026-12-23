@@ -87,7 +87,7 @@ public class JsonUploadBenchmarks
     [Benchmark]
     public async Task AxiosNet_PostJsonObject()
     {
-        var response = await _axios.PostAsync<string>(_url, _payload).ConfigureAwait(false);
+        var response = await _axios.PostFullAsync<string>(_url, _payload).ConfigureAwait(false);
         _ = response.Data;
     }
 
@@ -95,7 +95,7 @@ public class JsonUploadBenchmarks
     [Benchmark]
     public async Task AxiosNet_PostJsonObject_TextEncoding()
     {
-        var response = await _axiosTextEncoding.PostAsync<string>(_url, _payload).ConfigureAwait(false);
+        var response = await _axiosTextEncoding.PostFullAsync<string>(_url, _payload).ConfigureAwait(false);
         _ = response.Data;
     }
 }

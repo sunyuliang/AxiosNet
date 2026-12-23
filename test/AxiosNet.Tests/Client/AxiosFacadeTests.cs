@@ -21,7 +21,7 @@ public sealed class AxiosFacadeTests
     {
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("static", 1)));
 
-        var response = await Axios.GetAsync<Person>(server.Url + "static-call");
+        var response = await Axios.GetFullAsync<Person>(server.Url + "static-call");
 
         Assert.Equal("static", response.Data!.Name);
         Assert.Equal("/static-call", server.Received[0].Path);
@@ -78,19 +78,19 @@ public sealed class AxiosFacadeTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ok", 1)));
 
         var text = await Axios.GetAsync(server.Url + "s1");
-        var typed = await Axios.PostAsync<Person>(server.Url + "s2", new Person("bob", 2));
+        var typed = await Axios.PostFullAsync<Person>(server.Url + "s2", new Person("bob", 2));
         var withData = await Axios.PutAsync(server.Url + "s3", new { n = 3 });
-        var typedWithData = await Axios.PatchAsync<Person>(server.Url + "s4", new Person("ann", 4));
+        var typedWithData = await Axios.PatchFullAsync<Person>(server.Url + "s4", new Person("ann", 4));
         var deleted = await Axios.DeleteAsync(server.Url + "s5");
-        var deletedTyped = await Axios.DeleteAsync<Person>(server.Url + "s6", new Person("del", 6));
+        var deletedTyped = await Axios.DeleteFullAsync<Person>(server.Url + "s6", new Person("del", 6));
         var head = await Axios.HeadAsync(server.Url + "s7");
-        var headTyped = await Axios.HeadAsync<Person>(server.Url + "s8", new Person("head", 8));
+        var headTyped = await Axios.HeadFullAsync<Person>(server.Url + "s8", new Person("head", 8));
         var options = await Axios.OptionsAsync(server.Url + "s9");
-        var optionsTyped = await Axios.OptionsAsync<Person>(server.Url + "s10", new Person("opt", 10));
+        var optionsTyped = await Axios.OptionsFullAsync<Person>(server.Url + "s10", new Person("opt", 10));
         var configured = await Axios.GetAsync(server.Url + "s11", c => c.Headers.Set("X-Facade", "1"));
-        var configuredTyped = await Axios.GetAsync<Person>(server.Url + "s12", c => c.Headers.Set("X-Facade", "2"));
+        var configuredTyped = await Axios.GetFullAsync<Person>(server.Url + "s12", c => c.Headers.Set("X-Facade", "2"));
         var dataAndConfigure = await Axios.GetAsync(server.Url + "s13", new { q = 13 }, c => c.Headers.Set("X-Facade", "3"));
-        var dataAndConfigureTyped = await Axios.GetAsync<Person>(server.Url + "s14", new { q = 14 }, c => c.Headers.Set("X-Facade", "4"));
+        var dataAndConfigureTyped = await Axios.GetFullAsync<Person>(server.Url + "s14", new { q = 14 }, c => c.Headers.Set("X-Facade", "4"));
 
         Assert.All(
             new[] { text, typed, withData, typedWithData, deleted, deletedTyped, head, headTyped, options, optionsTyped,
@@ -111,11 +111,11 @@ public sealed class AxiosFacadeTests
         await using var server = TestHttpServer.Start(_ => TestJson.Response(new Person("ok", 1)));
 
         var posted = await Axios.PostFormAsync(server.Url + "f1", new { a = 1 });
-        var postedTyped = await Axios.PostFormAsync<Person>(server.Url + "f2", new { a = 2 });
+        var postedTyped = await Axios.PostFormFullAsync<Person>(server.Url + "f2", new { a = 2 });
         var put = await Axios.PutFormAsync(server.Url + "f3", new { a = 3 });
-        var putTyped = await Axios.PutFormAsync<Person>(server.Url + "f4", new { a = 4 });
+        var putTyped = await Axios.PutFormFullAsync<Person>(server.Url + "f4", new { a = 4 });
         var patched = await Axios.PatchFormAsync(server.Url + "f5", new { a = 5 });
-        var patchedTyped = await Axios.PatchFormAsync<Person>(server.Url + "f6", new { a = 6 });
+        var patchedTyped = await Axios.PatchFormFullAsync<Person>(server.Url + "f6", new { a = 6 });
 
         Assert.All(new[] { posted, postedTyped, put, putTyped, patched, patchedTyped },
             response => Assert.Equal(200, response.Status));
@@ -137,25 +137,25 @@ public sealed class AxiosFacadeTests
         var calls = new Func<Task>[]
         {
             () => Axios.GetAsync(server.Url + "t1", cts.Token),
-            () => Axios.GetAsync<Person>(server.Url + "t2", cts.Token),
+            () => Axios.GetFullAsync<Person>(server.Url + "t2", cts.Token),
             () => Axios.DeleteAsync(server.Url + "t3", cts.Token),
-            () => Axios.DeleteAsync<Person>(server.Url + "t4", cts.Token),
+            () => Axios.DeleteFullAsync<Person>(server.Url + "t4", cts.Token),
             () => Axios.HeadAsync(server.Url + "t5", cts.Token),
-            () => Axios.HeadAsync<Person>(server.Url + "t6", cts.Token),
+            () => Axios.HeadFullAsync<Person>(server.Url + "t6", cts.Token),
             () => Axios.OptionsAsync(server.Url + "t7", cts.Token),
-            () => Axios.OptionsAsync<Person>(server.Url + "t8", cts.Token),
+            () => Axios.OptionsFullAsync<Person>(server.Url + "t8", cts.Token),
             () => Axios.PostAsync(server.Url + "t9", cts.Token),
-            () => Axios.PostAsync<Person>(server.Url + "t10", cts.Token),
+            () => Axios.PostFullAsync<Person>(server.Url + "t10", cts.Token),
             () => Axios.PutAsync(server.Url + "t11", cts.Token),
-            () => Axios.PutAsync<Person>(server.Url + "t12", cts.Token),
+            () => Axios.PutFullAsync<Person>(server.Url + "t12", cts.Token),
             () => Axios.PatchAsync(server.Url + "t13", cts.Token),
-            () => Axios.PatchAsync<Person>(server.Url + "t14", cts.Token),
+            () => Axios.PatchFullAsync<Person>(server.Url + "t14", cts.Token),
             () => Axios.PostFormAsync(server.Url + "t15", cts.Token),
-            () => Axios.PostFormAsync<Person>(server.Url + "t16", cts.Token),
+            () => Axios.PostFormFullAsync<Person>(server.Url + "t16", cts.Token),
             () => Axios.PutFormAsync(server.Url + "t17", cts.Token),
-            () => Axios.PutFormAsync<Person>(server.Url + "t18", cts.Token),
+            () => Axios.PutFormFullAsync<Person>(server.Url + "t18", cts.Token),
             () => Axios.PatchFormAsync(server.Url + "t19", cts.Token),
-            () => Axios.PatchFormAsync<Person>(server.Url + "t20", cts.Token),
+            () => Axios.PatchFormFullAsync<Person>(server.Url + "t20", cts.Token),
         };
 
         foreach (var call in calls)
@@ -233,7 +233,7 @@ public sealed class AxiosFacadeTests
             Assert.Null(after.Defaults.BaseAddress);
 
             // 新实例能正常发请求：重置不是「换个空壳」，连接池等资源也一并重建。
-            var response = await Axios.GetAsync<Person>(server.Url + "after-reset");
+            var response = await Axios.GetFullAsync<Person>(server.Url + "after-reset");
             Assert.Equal(200, response.Status);
         }
         finally

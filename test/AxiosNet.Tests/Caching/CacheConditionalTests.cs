@@ -48,10 +48,10 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
 
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.Equal("\"v1\"", server.Received[1].Headers["If-None-Match"]);
@@ -80,10 +80,10 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(server.Url + "x", c =>
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(server.Url + "x", c =>
             c.ValidateStatus = _ => throw new InvalidOperationException("validate boom")));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
@@ -106,9 +106,9 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.False(server.Received[1].Headers.ContainsKey("If-None-Match"));
@@ -131,11 +131,11 @@ public sealed class CacheConditionalTests
             Caching = new AxiosCache(new AxiosCacheOptions { Store = store })
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         store.Expired = true;
 
-        var revalidated = await client.GetAsync<Person>(server.Url + "x");
-        var hit = await client.GetAsync<Person>(server.Url + "x");
+        var revalidated = await client.GetFullAsync<Person>(server.Url + "x");
+        var hit = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 304 之后的落库把条目重新写成新鲜：第三次直接命中，不再发请求。
         Assert.Equal(2, server.Received.Count);
@@ -158,11 +158,11 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
 
         // 调用方自己写了条件头：库里不覆盖它，也不接管这次 304（没有正文可合并）。
-        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Person>(
+        var error = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Headers.Set("If-None-Match", "\"caller\"")));
 
@@ -187,9 +187,9 @@ public sealed class CacheConditionalTests
             })
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.False(server.Received[1].Headers.ContainsKey("If-None-Match"));
@@ -208,10 +208,10 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.FreshnessMode = CacheFreshnessMode.Intersection)
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         // no-cache：不能直接复用已落库的条目，但可以拿它发条件请求（RFC 9111 §5.2.1.4）。
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Headers.Set("Cache-Control", "no-cache"));
 
@@ -234,10 +234,10 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.FreshnessMode = CacheFreshnessMode.Intersection)
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
 
         // max-age=0：必须重新取；条件请求命中 304 时仍交付缓存的正文。
-        var response = await client.GetAsync<Person>(
+        var response = await client.GetFullAsync<Person>(
             server.Url + "x",
             config => config.Headers.Set("Cache-Control", "max-age=0"));
 
@@ -298,9 +298,9 @@ public sealed class CacheConditionalTests
             })
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
-        var second = await client.GetAsync<Person>(server.Url + "x");
+        var second = await client.GetFullAsync<Person>(server.Url + "x");
 
         Assert.Equal(2, server.Received.Count);
         Assert.False(server.Received[1].Headers.ContainsKey("If-None-Match"));
@@ -320,9 +320,9 @@ public sealed class CacheConditionalTests
             Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50))
         });
 
-        await client.GetAsync<Person>(server.Url + "x");
+        await client.GetFullAsync<Person>(server.Url + "x");
         await Task.Delay(150);
-        var revalidated = await client.GetAsync<Person>(server.Url + "x");
+        var revalidated = await client.GetFullAsync<Person>(server.Url + "x");
 
         // 旧条目只属于那一次发送：留在响应配置上会拖着整段缓存正文，回放配置还会带上过时的条件头。
         Assert.Null(revalidated.Config!.RevalidationEntry);
@@ -336,9 +336,9 @@ public sealed class CacheConditionalTests
             new AxiosConfig { Caching = NewCache(o => o.TimeToLive = TimeSpan.FromMilliseconds(50)) },
             handler: new MultiSetCookieHandler());
 
-        await client.GetAsync<Person>("https://probe.example/x");
+        await client.GetFullAsync<Person>("https://probe.example/x");
         await Task.Delay(150);
-        var second = await client.GetAsync<Person>("https://probe.example/x");
+        var second = await client.GetFullAsync<Person>("https://probe.example/x");
 
         // Set-Cookie 不能按逗号折叠：两条必须各自成条，否则客户端解析出的 Cookie 是坏的。
         Assert.Equal(200, second.Status);

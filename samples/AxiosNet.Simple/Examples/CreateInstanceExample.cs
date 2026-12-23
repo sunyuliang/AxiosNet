@@ -25,9 +25,9 @@ public sealed class CreateInstanceExample : IExample
             c.Headers.Set("X-Client", "AxiosNet.Simple");
         });
 
-        var response = await http.GetAsync<User>("/users/1");
-        var user = response.Data!;
-        Console.WriteLine($"  {response.Status} -> {user.Name}, {user.Age} 岁, 城市 {user.Address!.City}");
+        // 泛型重载默认只交付正文：拿到 <User> 本身；要状态码 / 响应头用 GetFullAsync<User>。
+        var user = await http.GetAsync<User>("/users/1");
+        Console.WriteLine($"  {user.Name}, {user.Age} 岁, 城市 {user.Address!.City}");
         Console.WriteLine($"  角色: {string.Join("/", user.Roles!)}");
     }
 }

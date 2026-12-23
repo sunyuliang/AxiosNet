@@ -580,7 +580,7 @@ public sealed class ShapeGeneratorTests
     }
 
     /// <summary>
-    /// 匿名对象先落到局部变量、再作为 <c>object</c> 实参传给 <c>PostFormAsync</c> 时，
+    /// 匿名对象先落到局部变量、再作为 <c>object</c> 实参传给 <c>PostFormFullAsync</c> 时，
     /// 静态类型在调用点已经退化成 <c>object</c>；只有「匿名对象创建」这条发现规则能兜住它，
     /// 所以这里锁定该规则不做上下文收窄（收窄会让这类写法在 AOT 下缺形状）。
     /// </summary>

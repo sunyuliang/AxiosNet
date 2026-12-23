@@ -84,7 +84,7 @@ public class LargeBodyUploadBenchmarks
     public async Task AxiosNet_Upload_ByteArray()
     {
         var response = await _axios
-            .PostAsync<string>(_url, _payload, c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, _payload, c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }
@@ -94,7 +94,7 @@ public class LargeBodyUploadBenchmarks
     public async Task AxiosNet_Upload_ReadOnlyMemory()
     {
         var response = await _axios
-            .PostAsync<string>(_url, (ReadOnlyMemory<byte>)_payload, c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, (ReadOnlyMemory<byte>)_payload, c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }
@@ -105,7 +105,7 @@ public class LargeBodyUploadBenchmarks
     {
         using var stream = new MemoryStream(_payload, writable: false);
         var response = await _axios
-            .PostAsync<string>(_url, stream, c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, stream, c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }
@@ -127,7 +127,7 @@ public class LargeBodyUploadBenchmarks
     {
         using var stream = new NonSeekableStream(new MemoryStream(_payload, writable: false));
         var response = await _axios
-            .PostAsync<string>(_url, stream, c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, stream, c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }
@@ -137,7 +137,7 @@ public class LargeBodyUploadBenchmarks
     public async Task AxiosNet_Upload_AsyncEnumerableMemory()
     {
         var response = await _axios
-            .PostAsync<string>(_url, MemoryChunks(_payload), c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, MemoryChunks(_payload), c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }
@@ -147,7 +147,7 @@ public class LargeBodyUploadBenchmarks
     public async Task AxiosNet_Upload_AsyncEnumerableBytes()
     {
         var response = await _axios
-            .PostAsync<string>(_url, ByteChunks(_payloadChunks), c => c.ContentType = AxiosContentType.OctetStream)
+            .PostFullAsync<string>(_url, ByteChunks(_payloadChunks), c => c.ContentType = AxiosContentType.OctetStream)
             .ConfigureAwait(false);
         _ = response.Data;
     }

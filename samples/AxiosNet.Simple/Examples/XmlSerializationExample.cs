@@ -30,11 +30,11 @@ public sealed class XmlSerializationExample : IExample
         // 1) 请求方向：不设 ContentType，头与正文都由序列化器产出（/echo 原样回显请求体）
         var echoed = await xml.PostAsync<string>("echo", user, c => c.ResponseType = ResponseType.Text);
 
-        Console.WriteLine($"  请求体(头自动 application/xml): {echoed.Data}");
+        Console.WriteLine($"  请求体(头自动 application/xml): {echoed}");
 
-        // 2) 响应方向：application/xml 的强类型响应，直接反序列化成 XmlUser
+        // 2) 响应方向：application/xml 的强类型响应，直接反序列化成 XmlUser（泛型重载默认只交付正文）
         var typed = await xml.GetAsync<XmlUser>("users/1/xml");
-        Console.WriteLine($"  强类型响应: Id={typed.Data!.Id}, Name={typed.Data.Name}, Age={typed.Data.Age}");
+        Console.WriteLine($"  强类型响应: Id={typed.Id}, Name={typed.Name}, Age={typed.Age}");
 
         // 3) 非泛型响应：XML 解析不了，原样返回文本
         var raw = await xml.GetAsync("users/1/xml");
@@ -50,14 +50,14 @@ public sealed class XmlSerializationExample : IExample
                 c.ResponseType = ResponseType.Text;
             });
 
-        Console.WriteLine($"  标量请求体(application/xml, 不经过序列化器): {scalar.Data}");
+        Console.WriteLine($"  标量请求体(application/xml, 不经过序列化器): {scalar}");
 
         // 5) 自动模式：只按媒体类型注册；注册表是全局的，所以直接用 Axios 静态门面也能吃到它
         AxiosContent.Register(AxiosContentType.Xml, XmlContentSerializer.Instance);
         try
         {
             var byRegistry = await Axios.GetAsync<XmlUser>(context.BaseUrl + "users/1/xml");
-            Console.WriteLine($"  自动模式(按 Content-Type 注册): Id={byRegistry.Data!.Id}, Name={byRegistry.Data.Name}, Age={byRegistry.Data.Age}");
+            Console.WriteLine($"  自动模式(按 Content-Type 注册): Id={byRegistry.Id}, Name={byRegistry.Name}, Age={byRegistry.Age}");
         }
         finally
         {

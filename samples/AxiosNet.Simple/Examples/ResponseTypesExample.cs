@@ -17,7 +17,7 @@ public sealed class ResponseTypesExample : IExample
         var textResponse = await Axios.GetAsync(context.BaseUrl, c => c.ResponseType = ResponseType.Text);
         Console.WriteLine($"  text: {textResponse.Data}");
 
-        var bytesResponse = await Axios.PostAsync<byte[]>(context.BaseUrl + "echo", new byte[] { 1, 2, 3, 250, 255 }, c => c.ResponseType = ResponseType.ArrayBuffer);
-        Console.WriteLine($"  arraybuffer 回显: {string.Join(",", bytesResponse.Data!)}");
+        var bytes = await Axios.PostAsync<byte[]>(context.BaseUrl + "echo", new byte[] { 1, 2, 3, 250, 255 }, c => c.ResponseType = ResponseType.ArrayBuffer);
+        Console.WriteLine($"  arraybuffer 回显: {string.Join(",", bytes)}");
     }
 }

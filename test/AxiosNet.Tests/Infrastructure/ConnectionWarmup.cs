@@ -19,7 +19,7 @@ internal static class ConnectionWarmup
     public static async Task WarmUpAsync(this AxiosClient client, string url)
     {
         // 预热本身不参与断言：只要求请求成功走完（缓冲模式下读完正文即归还连接）。
-        var response = await client.GetAsync<string>(url, c => c.Timeout = TimeSpan.FromSeconds(30))
+        var response = await client.GetFullAsync<string>(url, c => c.Timeout = TimeSpan.FromSeconds(30))
             .ConfigureAwait(false);
 
         Assert.Equal(200, response.Status);

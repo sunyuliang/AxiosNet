@@ -53,7 +53,7 @@ public sealed class SerializerRegistryTests
             Assert.Contains("<XmlOrder", Body(server.Received[0]));
             Assert.Contains("<Id>1</Id>", Body(server.Received[0]));
 
-            var response = await client.GetAsync<XmlOrder>("orders/1");
+            var response = await client.GetFullAsync<XmlOrder>("orders/1");
             Assert.Equal(7, response.Data!.Id);
             Assert.Equal("book", response.Data.Name);
         }
@@ -224,7 +224,7 @@ public sealed class SerializerRegistryTests
             using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
             // 只注册了 application/xml，响应头是 text/xml（大量老服务端如此）
-            var response = await client.GetAsync<XmlOrder>("orders/1");
+            var response = await client.GetFullAsync<XmlOrder>("orders/1");
 
             Assert.Equal(7, response.Data!.Id);
             Assert.Equal("book", response.Data.Name);

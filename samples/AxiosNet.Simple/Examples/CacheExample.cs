@@ -26,30 +26,30 @@ public sealed class CacheExample : IExample
         // 1) 没有缓存：用 Axios 静态门面的默认客户端，每发一次，服务端的计数器就加一
         var a = await Axios.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
         var b = await Axios.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
-        Console.WriteLine($"  无缓存: served = {a.Data!["served"]} -> {b.Data!["served"]}（每次都到服务端）");
+        Console.WriteLine($"  无缓存: served = {a["served"]} -> {b["served"]}（每次都到服务端）");
 
         // 2) 有缓存：第二次拿的是缓存里的字节，计数器不动
         var first = await client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
-        var second = await client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
-        Console.WriteLine($"  有缓存: served = {first.Data!["served"]} -> {second.Data!["served"]}（第二次没发请求）");
+        var second = await client.GetFullAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
+        Console.WriteLine($"  有缓存: served = {first["served"]} -> {second.Data!["served"]}（第二次没发请求）");
         Console.WriteLine($"  命中判定: 第二次 Request = {(second.Request is null ? "null（未发送）" : "有请求消息")}");
 
         // 3) 同一份字节按调用形态重新解析：JSON 与原始文本各取所需
         var text = await client.GetAsync<string>($"{context.BaseUrl}cache/counter");
-        Console.WriteLine($"  同一份字节解析成文本: {text.Data}");
+        Console.WriteLine($"  同一份字节解析成文本: {text}");
 
         // 4) 单飞：10 个并发同键请求，服务端只被请求一次
         var before = await client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
         var shared = await Task.WhenAll(Enumerable.Range(0, 10)
             .Select(_ => client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter?ms=300")));
         var after = await client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter?ms=300");
-        Console.WriteLine($"  单飞: 10 个并发 -> served 从 {before.Data!["served"]} 变成 {after.Data!["served"]}（只发一次）");
-        Console.WriteLine($"  10 个响应都拿到了数据: {shared.All(r => r.Data is { Count: > 0 })}");
+        Console.WriteLine($"  单飞: 10 个并发 -> served 从 {before["served"]} 变成 {after["served"]}（只发一次）");
+        Console.WriteLine($"  10 个响应都拿到了数据: {shared.All(r => r is { Count: > 0 })}");
 
         // 5) 到期失效：等到 TTL 之后再取，计数器继续增长
         await Task.Delay(2200);
         var expired = await client.GetAsync<Dictionary<string, int>>($"{context.BaseUrl}cache/counter");
-        Console.WriteLine($"  到期后: served = {expired.Data!["served"]}（重新发请求）");
+        Console.WriteLine($"  到期后: served = {expired["served"]}（重新发请求）");
 
         // 6) 三种新鲜度来源（FreshnessMode）：服务端声明 max-age=1，客户端配置 TTL=10s，1.3 秒后再取
         var ttlUrl = $"{context.BaseUrl}cache/ttl?max-age=1";
@@ -103,9 +103,9 @@ public sealed class CacheExample : IExample
         var etagUrl = $"{context.BaseUrl}cache/etag";
         var etagFirst = await etagClient.GetAsync<Dictionary<string, int>>(etagUrl);
         await Task.Delay(1200);   // 服务端声明 max-age=1，条目已过期
-        var etagRevalidated = await etagClient.GetAsync<Dictionary<string, int>>(etagUrl);
-        var etagHit = await etagClient.GetAsync<Dictionary<string, int>>(etagUrl);
-        Console.WriteLine($"  条件请求: 首次 served = {etagFirst.Data!["served"]}；过期后重新验证 -> served = {etagRevalidated.Data!["served"]}"
+        var etagRevalidated = await etagClient.GetFullAsync<Dictionary<string, int>>(etagUrl);
+        var etagHit = await etagClient.GetFullAsync<Dictionary<string, int>>(etagUrl);
+        Console.WriteLine($"  条件请求: 首次 served = {etagFirst["served"]}；过期后重新验证 -> served = {etagRevalidated.Data!["served"]}"
             + $"（状态 {(int)etagRevalidated.Status}，Request {(etagRevalidated.Request is null ? "null（未发送）" : "已发出，304 复用缓存正文")}）；"
             + $"紧接着再取 Request = {(etagHit.Request is null ? "null（命中：304 已续上 TTL）" : "有请求消息")}");
 
@@ -126,8 +126,8 @@ public sealed class CacheExample : IExample
 
         var rebuiltUrl = $"{context.BaseUrl}cache/etag";
         var rebuiltFirst = await customClient.GetAsync<Dictionary<string, int>>(rebuiltUrl);
-        var rebuiltHit = await customClient.GetAsync<Dictionary<string, int>>(rebuiltUrl);
-        Console.WriteLine($"  自定义存储: 首次 served = {rebuiltFirst.Data!["served"]} -> 命中 served = {rebuiltHit.Data!["served"]}"
+        var rebuiltHit = await customClient.GetFullAsync<Dictionary<string, int>>(rebuiltUrl);
+        Console.WriteLine($"  自定义存储: 首次 served = {rebuiltFirst["served"]} -> 命中 served = {rebuiltHit.Data!["served"]}"
             + $"（Request {(rebuiltHit.Request is null ? "null（命中，未发送）" : "已发出")}，"
             + $"ETag = {rebuiltHit.GetHeader("ETag") ?? "缺"}，重建 {store.RestoredCount} 次）");
 
@@ -153,7 +153,7 @@ public sealed class CacheExample : IExample
         var response = cacheControl is null
             ? await client.GetAsync<Dictionary<string, int>>(url)
             : await client.GetAsync<Dictionary<string, int>>(url, c => c.Headers.Set("Cache-Control", cacheControl));
-        return response.Data!["served"];
+        return response["served"];
     }
 
     /// <summary>用指定模式连取两次（隔 <paramref name="delayMs"/> 毫秒），返回两次响应里的 served 计数。客户端带着本次运行的缓存状态，故每次新建。</summary>
@@ -176,7 +176,7 @@ public sealed class CacheExample : IExample
         }
 
         var second = await client.GetAsync<Dictionary<string, int>>(url);
-        return (first.Data!["served"], second.Data!["served"]);
+        return (first["served"], second["served"]);
     }
 
     /// <summary>

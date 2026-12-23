@@ -140,7 +140,7 @@ public sealed class SerializerTests
 
         using var client = new AxiosClient(new AxiosConfig { BaseAddress = server.Url });
 
-        var response = await client.GetAsync<Person>("x");
+        var response = await client.GetFullAsync<Person>("x");
 
         Assert.Equal("héllo", response.Data!.Name);
         Assert.Equal(3, response.Data.Age);
@@ -155,7 +155,7 @@ public sealed class SerializerTests
         var body = Encoding.Unicode.GetBytes("{\"name\":\"测试\"}");
         using var client = CreateClient(body, contentType: "application/octet-stream; charset=utf-16");
 
-        var response = await client.GetAsync<Payload>("payload");
+        var response = await client.GetFullAsync<Payload>("payload");
 
         Assert.Equal("测试", response.Data!.Name);
     }
@@ -166,7 +166,7 @@ public sealed class SerializerTests
         var body = Encoding.Unicode.GetBytes("{\"name\":\"强编码\"}");
         using var client = CreateClient(body, contentType: "application/octet-stream");
 
-        var response = await client.GetAsync<Payload>(
+        var response = await client.GetFullAsync<Payload>(
             "payload",
             config => config.Serialization.TextEncoding = Encoding.Unicode);
 
@@ -259,7 +259,7 @@ public sealed class SerializerTests
         Assert.Contains("<Id>1</Id>", Body_ContentSerializer(server.Received[0]));
 
         // 响应：业务对象 → 序列化器，返回值原样进 Data
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/1");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/1");
         Assert.Equal(7, response.Data!.Id);
         Assert.Equal("book", response.Data.Name);
     }
@@ -278,9 +278,9 @@ public sealed class SerializerTests
             },
         });
 
-        Assert.Equal(42, (await client.GetAsync<int>(server.Url + "n")).Data);
-        Assert.Equal("42", (await client.GetAsync<string>(server.Url + "n")).Data);
-        Assert.Equal(42L, (await client.GetAsync<long>(server.Url + "n")).Data);
+        Assert.Equal(42, (await client.GetFullAsync<int>(server.Url + "n")).Data);
+        Assert.Equal("42", (await client.GetFullAsync<string>(server.Url + "n")).Data);
+        Assert.Equal(42L, (await client.GetFullAsync<long>(server.Url + "n")).Data);
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public sealed class SerializerTests
 
         // dynamic 是 JSON 便利能力（框架内解析），XML 响应下必然失败；
         // 要拿 XML 原文请显式 ResponseType.Text 或用非泛型 GetAsync()。
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<dynamic>(server.Url + "orders/4"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<dynamic>(server.Url + "orders/4"));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
 
@@ -373,7 +373,7 @@ public sealed class SerializerTests
                 BodySerializers = { Default = new BinaryOrderSerializer() },
             },
         });
-        var response = await client.GetAsync<BinaryOrder>(server.Url + "orders/7.bin");
+        var response = await client.GetFullAsync<BinaryOrder>(server.Url + "orders/7.bin");
 
         Assert.Equal(7, response.Data!.Id);
         Assert.Equal("ok", response.Data.Name);
@@ -394,7 +394,7 @@ public sealed class SerializerTests
                 BodySerializers = { Default = serializer },
             },
         });
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/9");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/9");
 
         Assert.Equal(9, response.Data!.Id);
         Assert.Null(serializer.TextPayload);
@@ -416,7 +416,7 @@ public sealed class SerializerTests
             },
         });
 
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/6");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/6");
 
         Assert.Equal("sun", response.Data!.Name);
     }
@@ -440,7 +440,7 @@ public sealed class SerializerTests
             },
         });
 
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/11");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/11");
 
         Assert.Equal("坛", response.Data!.Name);
         Assert.Null(serializer.BytePayload);
@@ -464,7 +464,7 @@ public sealed class SerializerTests
                 BodySerializers = { Default = new CustomXmlSerializer() },
             },
         });
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/5");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/5");
 
         Assert.Equal(5, response.Data!.Id);
         Assert.Equal("map", response.Data.Name);
@@ -485,7 +485,7 @@ public sealed class SerializerTests
                 BodySerializers = { Default = new PlainXmlSerializer() },
             },
         });
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/6");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/6");
 
         Assert.Equal(6, response.Data!.Id);
         Assert.Equal("café", response.Data.Name);
@@ -505,7 +505,7 @@ public sealed class SerializerTests
                 BodySerializers = { Default = new PlainXmlSerializer() },
             },
         });
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/7");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/7");
 
         Assert.Equal(7, response.Data!.Id);
         Assert.Equal("bom", response.Data.Name);
@@ -524,7 +524,7 @@ public sealed class SerializerTests
         });
 
         // TextEncoding 只作用于文本通道：字节正文不做编码，Content-Type 也不补 charset
-        var response = await client.PostAsync<BinaryOrder>(
+        var response = await client.PostFullAsync<BinaryOrder>(
             server.Url + "echo",
             new BinaryOrder { Id = 3, Name = "cat", Tail = 0xAB },
             c => c.Serialization.TextEncoding = Encoding.UTF32);
@@ -595,7 +595,7 @@ public sealed class SerializerTests
         Assert.Equal(payload, Assert.IsType<byte[]>(response.Data));
 
         // 显式要字节时同样不解码
-        var explicitBytes = await client.GetAsync<byte[]>(server.Url + "logo.png");
+        var explicitBytes = await client.GetFullAsync<byte[]>(server.Url + "logo.png");
         Assert.Equal(payload, explicitBytes.Data);
     }
 
@@ -717,7 +717,7 @@ public sealed class SerializerTests
         Assert.Contains("<Id>1</Id>", body);
         Assert.Contains("<Name>笔</Name>", body);                             // 中文按 UTF-8 写入
 
-        var response = await client.GetAsync<XmlOrder>(server.Url + "orders/1");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "orders/1");
         Assert.Equal(7, response.Data!.Id);
         Assert.Equal("书", response.Data.Name);
     }
@@ -760,7 +760,7 @@ public sealed class SerializerTests
             },
         });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<XmlOrder>(server.Url + "x"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<XmlOrder>(server.Url + "x"));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
 
@@ -772,11 +772,11 @@ public sealed class SerializerTests
 
         // JsonDocument 可以当泛型目标：它不是「无目标类型」，所以落到序列化器（STJ 原生支持），
         // 代价是由调用方负责 Dispose（JsonDocument 背后有池化缓冲）。
-        using var document = (await client.GetAsync<JsonDocument>(server.Url + "x")).Data!;
+        using var document = (await client.GetFullAsync<JsonDocument>(server.Url + "x")).Data!;
         Assert.Equal(3, document.RootElement.GetProperty("id").GetInt32());
 
         // 对照：JsonElement 是框架自己的文档形态，不需要也不允许释放
-        var element = (await client.GetAsync<JsonElement>(server.Url + "x")).Data;
+        var element = (await client.GetFullAsync<JsonElement>(server.Url + "x")).Data;
         Assert.Equal(3, element.GetProperty("id").GetInt32());
     }
 
@@ -793,7 +793,7 @@ public sealed class SerializerTests
         });
 
         // 换成 XML 序列化器后 JsonDocument 目标没有意义（XmlSerializer 建不出 JsonDocument）
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<JsonDocument>(server.Url + "x"));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<JsonDocument>(server.Url + "x"));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
 
@@ -941,8 +941,8 @@ public sealed class SerializerTests
         });
 
         // 同一份 DTO、同样的响应体，仅凭响应头选择解析规则
-        var v1 = await client.GetAsync<XmlOrder>(server.Url + "v1");
-        var v2 = await client.GetAsync<XmlOrder>(server.Url + "v2");
+        var v1 = await client.GetFullAsync<XmlOrder>(server.Url + "v1");
+        var v2 = await client.GetFullAsync<XmlOrder>(server.Url + "v2");
 
         Assert.Equal(100, v1.Data!.Id);
         Assert.Equal(200, v2.Data!.Id);
@@ -988,7 +988,7 @@ public sealed class SerializerTests
         });
 
         using var client = new AxiosClient(config);
-        var response = await client.GetAsync<XmlOrder>(server.Url + "x");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "x");
 
         Assert.Equal(7, response.Data!.Id);
         Assert.Equal("42", total);
@@ -1002,7 +1002,7 @@ public sealed class SerializerTests
             Body: Encoding.UTF8.GetBytes("""{"id":1}""")));
 
         using var client = new AxiosClient();
-        var response = await client.GetAsync<XmlOrder>(server.Url + "x");
+        var response = await client.GetFullAsync<XmlOrder>(server.Url + "x");
 
         Assert.NotNull(response.Config!.Response);
         Assert.Equal("application/json", response.Config.Response.MediaType);
@@ -1032,7 +1032,7 @@ public sealed class SerializerTests
         Assert.Contains("\"user_name\":\"alice\"", sent);
         Assert.DoesNotContain("UserName", sent);
 
-        var response = await client.GetAsync<User>(server.Url + "users/1");
+        var response = await client.GetFullAsync<User>(server.Url + "users/1");
         Assert.Equal("bob", response.Data!.UserName);
         Assert.Equal(30, response.Data.Age);
     }
@@ -1049,7 +1049,7 @@ public sealed class SerializerTests
             },
         });
 
-        dynamic data = (await client.GetAsync<dynamic>(server.Url + "users/1")).Data!;
+        dynamic data = (await client.GetFullAsync<dynamic>(server.Url + "users/1")).Data!;
 
         Assert.Equal("bob", (string)data.user_name);
         Assert.Equal(30, (int)data.age);

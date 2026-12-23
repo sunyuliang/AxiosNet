@@ -62,7 +62,7 @@ public sealed class InterceptorTests
         // 泛型 <Stream> 的自动切换必须仍然生效（切换点已在拦截器之后）。
         client.Interceptors.Request.Use(_ => Task.FromResult(new AxiosConfig { Url = "http://localhost/stream" }));
 
-        var response = await client.GetAsync<Stream>("http://localhost/other");
+        var response = await client.GetFullAsync<Stream>("http://localhost/other");
         Assert.IsAssignableFrom<Stream>(response.Data);
     }
 
@@ -169,8 +169,8 @@ public sealed class InterceptorTests
         Func<AxiosResponse, Task<AxiosResponse>> returnsNull = _ => Task.FromResult<AxiosResponse>(null!);
         client.Interceptors.Response.Use(returnsNull);
 
-        // 之前 GetAsync<T> 会在 AsTyped 上抛裸 NullReferenceException
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<JsonElement>(server.Url));
+        // 之前 GetFullAsync<T> 会在 AsTyped 上抛裸 NullReferenceException
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<JsonElement>(server.Url));
 
         Assert.Equal(AxiosException.ErrBadOptionValue, ex.Code);
     }
@@ -188,7 +188,7 @@ public sealed class InterceptorTests
             return config;
         });
 
-        var response = await client.GetAsync<JsonElement>(server.Url);
+        var response = await client.GetFullAsync<JsonElement>(server.Url);
         Assert.Equal("abc-123", response.Data.GetProperty("trace").GetString());
     }
 
@@ -210,7 +210,7 @@ public sealed class InterceptorTests
             return config;
         });
 
-        var response = await client.GetAsync<JsonElement>(server.Url);
+        var response = await client.GetFullAsync<JsonElement>(server.Url);
 
         // 后注册的 B 先执行，因此顺序为 B -> A
         Assert.Equal("->B->A", response.Data.GetProperty("order").GetString());
@@ -233,7 +233,7 @@ public sealed class InterceptorTests
         Assert.True(client.Interceptors.Request.Eject(id));
         Assert.Equal(0, client.Interceptors.Request.Count);
 
-        var response = await client.GetAsync<JsonElement>(server.Url);
+        var response = await client.GetFullAsync<JsonElement>(server.Url);
         Assert.Null(response.Data.GetProperty("trace").GetString());
         Assert.False(server.Received[0].Headers.ContainsKey("x-trace"));
     }
@@ -252,7 +252,7 @@ public sealed class InterceptorTests
             return config;
         });
 
-        var response = await client.GetAsync<JsonElement>(server.Url);
+        var response = await client.GetFullAsync<JsonElement>(server.Url);
         Assert.Equal("async", response.Data.GetProperty("trace").GetString());
     }
 
@@ -332,7 +332,7 @@ public sealed class InterceptorTests
             return response;
         });
 
-        await client.GetAsync<JsonElement>(server.Url);
+        await client.GetFullAsync<JsonElement>(server.Url);
         Assert.Equal(200, seenStatus);
     }
 
@@ -408,7 +408,7 @@ public sealed class InterceptorTests
             Headers = response.Headers
         });
 
-        var response = await client.GetAsync<Profile>(server.Url);
+        var response = await client.GetFullAsync<Profile>(server.Url);
         Assert.Equal(42, response.Data!.Id);
     }
 
@@ -428,7 +428,7 @@ public sealed class InterceptorTests
             return response;
         });
 
-        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<Profile>(server.Url));
+        var ex = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<Profile>(server.Url));
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
     }
 

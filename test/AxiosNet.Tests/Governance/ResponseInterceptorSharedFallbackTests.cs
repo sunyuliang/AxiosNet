@@ -25,8 +25,8 @@ public sealed class ResponseInterceptorSharedFallbackTests
             (AxiosResponse response) => response,
             (Exception _) => shared);
 
-        var first = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<FallbackModel>(server.Url + "boom"));
-        var second = await Assert.ThrowsAsync<AxiosException>(() => client.GetAsync<FallbackModel>(server.Url + "boom"));
+        var first = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<FallbackModel>(server.Url + "boom"));
+        var second = await Assert.ThrowsAsync<AxiosException>(() => client.GetFullAsync<FallbackModel>(server.Url + "boom"));
 
         Assert.Equal(AxiosErrorCode.BadResponse, first.ErrorCode);
         Assert.Equal(AxiosErrorCode.BadResponse, second.ErrorCode);

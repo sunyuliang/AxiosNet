@@ -3,9 +3,9 @@
 [![.NET](https://img.shields.io/badge/.NET-6%2B%20%7C%20Framework%204.7.2%2B-512BD4?logo=.net)](https://dotnet.microsoft.com/)
 [![netstandard](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
 [![nuget](https://img.shields.io/badge/nuget-AxiosNet?logo=nuget)](https://www.nuget.org/packages/AxiosNet)
-[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3254%20passed-success)](#构建与测试)
-[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3136%20passed-success)](#构建与测试)
-[![coverage](https://img.shields.io/badge/coverage-94.02%25_(branch_88.78%25)-success)](#构建与测试)
+[![tests net8.0](https://img.shields.io/badge/tests%20net8.0-3261%20passed-success)](#构建与测试)
+[![tests net6.0](https://img.shields.io/badge/tests%20net6.0-3143%20passed-success)](#构建与测试)
+[![coverage](https://img.shields.io/badge/coverage-94.03%25_(branch_88.76%25)-success)](#构建与测试)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **简体中文** | [English](README.en.md)
@@ -61,7 +61,7 @@ dotnet tool install -g AxiosNet.Cli               # 可选：从 OpenAPI 生成�
 
 **运行时基线**：现代资产覆盖 .NET 6 及以上；兼容资产覆盖 .NET Framework 4.7.2+、.NET Core 2.0+（含 3.1）与 .NET 5。NuGet 自动选资产，无需配置。.NET Core 1.0 / 1.1 只支持到 `netstandard1.6`，不在支持范围内；能力边界见 [.NET Standard 2.0 兼容资产](#net-standard-20-兼容资产)。
 
-**从 1.x 升级**：字段改名与行为收紧见 [1.5 破坏性变更](docs/breaking-changes-1.5.md)；声明式返回形态、读动词的查询参数见 [1.8 破坏性变更](docs/breaking-changes-1.8.md)。
+**从 1.x 升级**：字段改名与行为收紧见 [1.5 破坏性变更](docs/breaking-changes-1.5.md)；声明式返回形态、读动词的查询参数见 [1.8 破坏性变更](docs/breaking-changes-1.8.md)；泛型快捷方法默认只交付正文见 [1.9 破坏性变更](docs/breaking-changes-1.9.md)。
 
 ## 快速上手
 
@@ -71,14 +71,17 @@ dotnet tool install -g AxiosNet.Cli               # 可选：从 OpenAPI 生成�
 
 using AxiosNet;
 
-//字符串形式：返回完整响应（Status / Headers / Data）
-var rsp=await Axios.GetAsync<string>("https://api.example.com/users/1");
+//字符串形式：直接得到正文（原文，不解析）
+var text=await Axios.GetAsync<string>("https://api.example.com/users/1");
 
-//动态对象形式：Data 的运行时类型是 AxiosDynamic
+//动态对象形式：正文的运行时类型是 AxiosDynamic
 var dyUser=await Axios.GetAsync<dynamic>("https://api.example.com/users/1");
 
-//强类型形式：Data 已反序列化为 User
-var user=(await Axios.GetAsync<User>("https://api.example.com/users/1")).Data!;
+//强类型形式：正文已反序列化为 User
+var user=await Axios.GetAsync<User>("https://api.example.com/users/1");
+
+//需要完整响应（Status / Headers / Request）用 *FullAsync
+var rsp=await Axios.GetFullAsync<User>("https://api.example.com/users/1");
 
 ```
 
@@ -90,7 +93,7 @@ using var http = Axios.Create(c =>
     c.BaseAddress = "https://api.example.com/";
     c.Timeout = TimeSpan.FromSeconds(10);   // 默认 100 秒（与 HttpClient 一致），按需覆盖
 });
-var user = (await http.GetAsync<User>("users/1")).Data!;
+var user = await http.GetAsync<User>("users/1");
 ```
 
 > **`Timeout` 默认 100 秒**，与 `HttpClient.Timeout` 一致；设为 `TimeSpan.Zero` 可关闭超时。服务端没有宿主超时兜底，关闭后需要注意：
@@ -148,14 +151,15 @@ var user = await api.GetAsync(5);                                             //
 
 `AxiosAotMetadataException` 表示源生成器未启用，不并入 `AxiosException`；其余请求失败都按 `AxiosException` 捕获。
 
-返回形态由泛型参数决定：
+泛型快捷方法默认只交付正文（`T`，正文为空时 `default`）；要完整响应（状态码 / 响应头 / 请求消息）用同名的 `*FullAsync<T>`（返回 `AxiosResponse<T>`）。返回形态由泛型参数决定：
 
-| 写法 | `Data` 的类型 | 适合 |
+| 写法 | 得到 | 适合 |
 | --- | --- | --- |
 | `GetAsync<string>` | `string`（原文，不解析） | 纯文本接口、调试、自己解析 |
 | `GetAsync<dynamic>` | `AxiosDynamic`（成员 / 索引 / 缺省字段返回 `null`） | 字段不固定、快速验证 |
-| `GetAsync<T>` | `T` | 生产代码 |
-| `GetAsync()`（非泛型） | `JsonElement`（非法 JSON 回退原文，二进制给 `byte[]`） | 只看结构、不建类型 |
+| `GetAsync<T>` | `T`（正文） | 生产代码 |
+| `GetAsync()`（非泛型） | `AxiosResponse`：`Data` 是 `JsonElement`（非法 JSON 回退原文，二进制给 `byte[]`） | 只看结构、不建类型 |
+| `GetFullAsync<T>` | `AxiosResponse<T>`：状态码 / 响应头 / 请求消息 / `Data`（`T`） | 需要完整响应 |
 
 下一步：按能力浏览看[常用任务](#常用任务)，逐项配置看[配置](#配置)；端点成组时看[声明式客户端](#声明式客户端)。
 
@@ -200,15 +204,16 @@ await http.DeleteAsync("users", new { reason = "duplicated" });         // -> ?r
 >
 > 混用实例默认值与单次请求时的差异，详见[实例默认值 vs 单次请求](#客户端)。
 
-**同名重载一共四种形态，选哪个看你要什么**（十个动词都是这一套，`AxiosClient` 与 `Axios` 一致）：
+**同名重载按返回形态分三种，选哪个看你要什么**（十个动词都是这一套，`AxiosClient` 与 `Axios` 一致）：
 
 | 你要 | 写法 | 返回 |
 | --- | --- | --- |
+| 只要正文，反序列化成 `T` | `GetAsync<T>(url, c => …, ct)` | `T`（正文为空时 `default`） |
 | 只要响应，不反序列化 | `GetAsync(url, c => …, ct)` | `AxiosResponse`（`Data` 是 `object`） |
-| 反序列化成 `T` | `GetAsync<T>(url, c => …, ct)` | `AxiosResponse<T>` |
-| 带查询参数 | `GetAsync(url, query, c => …, ct)` | 同上两种 |
-| 带请求正文 | `PostAsync(url, data, c => …, ct)`；读动词写 `c => c.Body = …` | 同上两种 |
-| 只传取消令牌 | `GetAsync(url, ct)` | `AxiosResponse` / `AxiosResponse<T>` |
+| 完整响应 + 反序列化成 `T` | `GetFullAsync<T>(url, c => …, ct)` | `AxiosResponse<T>`（状态码 / 响应头 / 请求消息 / `Data`） |
+| 带查询参数 | `GetAsync(url, query, c => …, ct)` / `GetAsync<T>(url, query, …)` / `GetFullAsync<T>(url, query, …)` | 同上三种 |
+| 带请求正文 | `PostAsync(url, data, c => …, ct)` / `PostAsync<T>(url, data, …)` / `PostFullAsync<T>(url, data, …)`；读动词写 `c => c.Body = …` | 同上三种 |
+| 只传取消令牌 | `GetAsync(url, ct)` / `GetAsync<T>(url, ct)` / `GetFullAsync<T>(url, ct)` | `AxiosResponse` / `T` / `AxiosResponse<T>` |
 
 - 第二到第四个参数都有默认值（读动词是 `query`、写动词是 `data`，再加 `configure` 与 `cancellationToken`），`GetAsync(url)` 就能发；`GetAsync(url, ct)` 是**显式令牌**形态，令牌不会被当成正文。
 - 用**预先造好的配置**发一次请求：`RequestAsync(config)`（实例与静态门面都有，config 自己带 url / method）。实例的 `GetAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` / `PostAsync` / `PutAsync` / `PatchAsync` 另有 `(url, config)` 形态，会用参数上的 url / method 覆盖配置里的同名项、**不就地改调用方的对象**；表单动词（`PostFormAsync` 等）没有这一形态；它们的作用是设置表单 `ContentType`，需要配置形态时直接用 `RequestAsync`。
@@ -339,29 +344,28 @@ var dyn    = await http.GetAsync<dynamic>("users/1");                     // 无
 
 `<Stream>` / `<byte[]>` / `<dynamic>` 会自动切到对应响应类型，不必手写 `ResponseType`。
 
-`HttpContent` 只是**请求侧**的「原始内容」形态，响应方向没有对应物：`GetAsync<HttpContent>`（及其派生类型）在发出之前就抛 `ERR_BAD_OPTION_VALUE` 并指路（字节 / 流 / 原文各用哪种写法），不会先发一次请求再报反序列化失败。
+`HttpContent` 只是**请求侧**的「原始内容」形态，响应方向没有对应物：`GetAsync<HttpContent>` / `GetFullAsync<HttpContent>`（及其派生类型）在发出之前就抛 `ERR_BAD_OPTION_VALUE` 并指路（字节 / 流 / 原文各用哪种写法），不会先发一次请求再报反序列化失败。
 
-**正文一定有值时用 `DataOrThrow()`**：`Data` 是可空的，怕空正文的地方常写 `Data!` 压掉可空性——真遇到空正文（204、服务端漏写）就变成业务代码深处一个不带请求上下文的 `NullReferenceException`。`DataOrThrow()` 把这件事变成一次显式断言：空正文抛 `ERR_BAD_RESPONSE`（`string` 目标类型下服务端没给任何字节时 `Data` 是空串而不是 `null`，同样按空正文处理），消息里带期望的类型名，异常上带 `Config` / `Response`：
+**正文一定有值时用 `DataOrThrow()`**：`GetAsync<T>` 对空正文返回 `default`，分不清「服务端漏写」与合法的空正文；用完整响应形态时 `Data` 也是可空的。`AxiosResponse<T>.DataOrThrow()` 把「一定有正文」变成一次显式断言：空正文抛 `ERR_BAD_RESPONSE`（`string` 目标类型下服务端没给任何字节时 `Data` 是空串而不是 `null`，同样按空正文处理），消息里带期望的类型名，异常上带 `Config` / `Response`：
 
 ```csharp
-var user = (await http.GetAsync<User>("users/1")).DataOrThrow();   // 空正文即 ERR_BAD_RESPONSE
+var user = (await http.GetFullAsync<User>("users/1")).DataOrThrow();   // 空正文即 ERR_BAD_RESPONSE
 ```
 
-空正文合法的端点（204 删除、HEAD 探测）继续用 `Data` 并处理 `null`。
+空正文合法的端点（204 删除、HEAD 探测）用 `GetAsync<T>` 并处理 `default`，或用 `GetFullAsync<T>` 并处理 `Data` 为 `null`。
 
 下载：
 
 ```csharp
 // 大文件：流式落盘，内存占用恒定
-var response = await http.GetAsync<Stream>("files/report.zip");
-await using (var source = response.Data!)
+await using (var source = await http.GetAsync<Stream>("files/report.zip"))
 await using (var target = File.Create(@"D:\downloads\report.zip"))
 {
     await source.CopyToAsync(target);
 }
 
 // 小文件
-var bytes = (await http.GetAsync<byte[]>("files/icon.png")).Data!;
+var bytes = await http.GetAsync<byte[]>("files/icon.png");
 await File.WriteAllBytesAsync(@"D:\downloads\icon.png", bytes);
 ```
 
@@ -550,7 +554,7 @@ await client.GetAsync<User>("users/1", c =>
 | `RawText` | `RawBody` 有值时 | 按 `charset` 解码的原文，首次读取才解码。错误响应一定可读（错误消息要用它）；解析失败时 `Data` 为 `null` 而这里仍是原文 |
 
 ```csharp
-var response = await client.GetAsync<User>("users/1", c => c.Observability.CaptureRawResponseBody = true);
+var response = await client.GetFullAsync<User>("users/1", c => c.Observability.CaptureRawResponseBody = true);
 
 logger.LogInformation("raw body: {Body}", response.RawText);
 ```
@@ -564,7 +568,7 @@ logger.LogInformation("raw body: {Body}", response.RawText);
 
 | 方法 | 说明 |
 | --- | --- |
-| `GetAsync` / `PostAsync` / `PutAsync` / `PatchAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` | 每个都有「非泛型 → `JsonElement`」与「泛型 → `T`」两种，都可带 `data`、`configure`、`CancellationToken` |
+| `GetAsync` / `PostAsync` / `PutAsync` / `PatchAsync` / `DeleteAsync` / `HeadAsync` / `OptionsAsync` | 每个都有三种返回形态：「非泛型 → `AxiosResponse`（`Data` 为 `JsonElement`）」、「泛型 `*Async<T>` → 正文 `T`」、「`*FullAsync<T>` → `AxiosResponse<T>`」，都可带 `data`、`configure`、`CancellationToken` |
 | `PostFormAsync` / `PutFormAsync` / `PatchFormAsync` | 默认按 `multipart/form-data` 发送 |
 | `RequestAsync(config)` / `RequestAsync<T>(config)` | 传完整 `AxiosConfig` |
 | `GetUri(config)` / `GetUri(c => ...)` | 只拼 URL，不发请求 |
@@ -677,7 +681,7 @@ if (Axios.IsAxiosError(ex) && !Axios.IsCancel(ex)) { /* ... */ }
 
 状态码被拒绝（4xx / 5xx）或正文解析失败时，`Message` 会附上响应正文片段（最多 512 字符，换行折成空格）：只打 `ex.Message` 也能看到服务端给出的原因。完整原文用 `ex.ResponseBody`（等价于 `ex.Response.RawText`）；`ToJson()` 里对应 `responseBody`。
 
-错误响应的 `Data` 是**宽松解析**的产物：状态码被拒绝时，只要正文像 JSON 就按目标类型尽力解析，缺字段即默认值——4xx + `{"error":"bad thing"}` 对 `GetAsync<User>` 得到的是 `User` 的默认实例（`Id=0`、`Name=null`），不是 `null`。别把它当成「服务端确认过」的数据，可信的是 `ResponseBody` / `RawText`；正文解析失败与流式失败时 `Data` 才是 `null`。
+错误响应的 `Data` 是**宽松解析**的产物：状态码被拒绝时，只要正文像 JSON 就按目标类型尽力解析，缺字段即默认值——4xx + `{"error":"bad thing"}` 对 `GetAsync<User>` / `GetFullAsync<User>` 得到的是 `User` 的默认实例（`Id=0`、`Name=null`），不是 `null`。别把它当成「服务端确认过」的数据，可信的是 `ResponseBody` / `RawText`；正文解析失败与流式失败时 `Data` 才是 `null`。
 
 备用端点（[切换与对冲](#备用端点)）全部失败时抛出的是**首端点**那条失败：`Message` / `Request` / `Status` / `ResponseBody` 同属一次尝试，`Response` 是那一刻的快照，不会被后续端点改写。
 
@@ -1738,7 +1742,7 @@ client.Interceptors.Request.Use(config =>
 });
 
 // mock / 固定夹具：数据已经成型，原样交付
-var response = await client.GetAsync<User>("users/1",
+var user = await client.GetAsync<User>("users/1",
     c => c.ShortCircuit = AxiosShortCircuit.From(new User { Id = 1, Name = "stub" }));
 ```
 
@@ -2669,7 +2673,7 @@ AOT 下不可用的能力：
 
 | 能力 | 一句话 | 怎么做 |
 | --- | --- | --- |
-| [四种调用形态](#快速上手) | 原文 / `JsonElement` / `dynamic` / 强类型 | `GetAsync<string>` / `GetAsync()` / `GetAsync<dynamic>` / `GetAsync<T>` |
+| [四种调用形态](#快速上手) | 原文 / `JsonElement` / `dynamic` / 强类型；默认返正文，要完整响应加 `Full` | `GetAsync<string>` / `GetAsync()` / `GetAsync<dynamic>` / `GetAsync<T>` / `GetFullAsync<T>` |
 | [声明式 API](#声明式客户端) | 用模型或接口描述请求，`ApiClient` 生成调用；有 OpenAPI 文档时直接生成 | `[Get("users/{id}")] class X : IApiRequest<User>` / `client.Create<T>()` / `axiosnet-gen`（[从 OpenAPI 导入](#从-openapi-导入)） |
 | [客户端实例](#客户端) | 一套 baseURL + 超时 + 默认头 | `Axios.Create(c => ...)` / `new AxiosClient(config)` |
 | [只拼 URL](#方法与-url) | 不发请求，拿最终 URL | `client.GetUri(c => ...)` |
@@ -2845,14 +2849,14 @@ dotnet build AxiosNet.sln -c Release
 
 | 测试项目 | 用例数 | 目标框架 | 执行次数 |
 | --- | ---: | --- | ---: |
-| `AxiosNet.Tests`（核心 + 声明式） | 3038 / 3007 | `net8.0` / `net6.0` | 6045 |
+| `AxiosNet.Tests`（核心 + 声明式） | 3045 / 3014 | `net8.0` / `net6.0` | 6059 |
 | `AxiosNet.DependencyInjection.Tests` | 69 | `net8.0` / `net6.0` | 138 |
 | `AxiosNet.Cli.Tests`（OpenAPI 生成） | 82 | `net8.0` | 82 |
 | `AxiosNet.Compat.Tests`（netstandard2.0 兼容资产） | 65 / 60 | `net8.0` / `net472` | 125 |
-| **合计** | **3254 / 3136** | | **6390** |
+| **合计** | **3261 / 3143** | | **6404** |
 表里每格是「同一份源码在两个 TFM 上各跑一遍」的用例数，斜杠两侧不是「总数 / 通过数」。
 
-行覆盖率 **94.02%**、分支覆盖率 **88.78%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
+行覆盖率 **94.03%**、分支覆盖率 **88.76%**（`AxiosNet.Tests` / net8.0，cobertura 口径，排除性能与分配类用例）：
 
 ```bash
 dotnet test test/AxiosNet.Tests/AxiosNet.Tests.csproj -f net8.0 --collect:"XPlat Code Coverage" \

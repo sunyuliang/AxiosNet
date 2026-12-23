@@ -79,7 +79,7 @@ public class LargeBodyJsonBenchmarks
     [Benchmark]
     public async Task<int> AxiosNet_Bytes()
     {
-        var response = await _axios.GetAsync<byte[]>(_url).ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<byte[]>(_url).ConfigureAwait(false);
         return response.Data!.Length;
     }
 
@@ -87,7 +87,7 @@ public class LargeBodyJsonBenchmarks
     [Benchmark]
     public async Task<int> AxiosNet_Typed()
     {
-        var response = await _axios.GetAsync<List<JsonItemDto>>(_url).ConfigureAwait(false);
+        var response = await _axios.GetFullAsync<List<JsonItemDto>>(_url).ConfigureAwait(false);
         return response.Data!.Count;
     }
 

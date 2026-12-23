@@ -34,6 +34,7 @@ var http = new AxiosClient(new AxiosConfig
 });
 
 var payload = new Person("alice", 30, new Address("Shanghai", "200000"));
+// 泛型重载默认只交付正文（Person 本身）；要状态码 / 响应头用 PostFullAsync<Person>。
 var posted = await http.PostAsync<Person>("/echo", payload);
 
 // 2) 声明式：请求模型上的路由 / 参数特性由源生成器烘焙成元数据（JIT / AOT 同一路径）
@@ -197,7 +198,7 @@ if (feedCount != 2)
     throw new InvalidOperationException($"SSE 应产出 2 帧，实际 {feedCount}。");
 }
 
-Console.WriteLine($"POST /echo      -> {posted.Data?.Name} / {posted.Data?.Age} / {posted.Data?.Address?.City}");
+Console.WriteLine($"POST /echo      -> {posted?.Name} / {posted?.Age} / {posted?.Address?.City}");
 Console.WriteLine("校验入口        -> 生成的 ValidateAll 覆盖请求模型 + 接口 / 无错误");
 Console.WriteLine($"GET persons/7   -> {fetched.Data?.Name} / query+header+auth 校验通过");
 Console.WriteLine($"POST persons    -> {created.Data?.Name} / body+query+auth 校验通过");

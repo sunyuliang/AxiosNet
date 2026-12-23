@@ -46,7 +46,7 @@ public sealed class QueueBackpressureExample : IExample
 
         var relaxed = await Task.WhenAll(Enumerable.Range(1, 4).Select(async _ =>
         {
-            var response = await unlimitedQueue.GetAsync<object>("slow?ms=200");
+            var response = await unlimitedQueue.GetFullAsync<object>("slow?ms=200");
             return response.Status;
         }));
 
@@ -59,7 +59,7 @@ public sealed class QueueBackpressureExample : IExample
         {
             try
             {
-                var response = await capped.GetAsync<object>("slow?ms=400");
+                var response = await capped.GetFullAsync<object>("slow?ms=400");
                 return $"第 {i} 条: status={response.Status}（放行）";
             }
             catch (AxiosException ex)

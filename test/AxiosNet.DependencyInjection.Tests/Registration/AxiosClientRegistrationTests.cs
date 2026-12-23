@@ -90,7 +90,7 @@ public sealed class AxiosClientRegistrationTests
         }));
 
         var client = provider.GetRequiredService<AxiosClient>();
-        var response = await client.GetAsync<Person>("users/1");
+        var response = await client.GetFullAsync<Person>("users/1");
 
         Assert.Equal(200, response.Status);
         Assert.Equal("alice", response.Data!.Name);

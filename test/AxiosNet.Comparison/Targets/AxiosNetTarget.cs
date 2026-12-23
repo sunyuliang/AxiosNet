@@ -30,12 +30,12 @@ internal sealed class AxiosNetTarget : IAxiosNetTarget
         /// <summary>发一次 POST（请求体在库内序列化）并把正文读成 <c>User</c>；数据为空就抛出，让窗口统计记成错误。</summary>
         public async Task SendAsync(CancellationToken cancellationToken)
         {
-            var response = await client
+            var user = await client
                 .PostAsync<User>(Payloads.Route, Payloads.Request, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
-            if (response.Data is null)
+            if (user is null)
             {
-                throw new InvalidOperationException($"AxiosNet 返回空数据：status={response.Status}。");
+                throw new InvalidOperationException("AxiosNet 返回空正文。");
             }
         }
 

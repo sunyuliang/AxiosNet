@@ -28,7 +28,7 @@ public sealed class RawResponseHookTests
         AxiosResponseInfo? seenContext = null;
         var order = new List<string>();
 
-        var response = await client.GetAsync<Dictionary<string, string>>("raw", c =>
+        var response = await client.GetFullAsync<Dictionary<string, string>>("raw", c =>
         {
             c.Observability.OnRawResponse = (info, bytes) =>
             {
@@ -141,7 +141,7 @@ public sealed class RawResponseHookTests
         using var client = new AxiosClient();
 
         var fired = false;
-        var response = await client.GetAsync<byte[]>("http://short.local/x", c =>
+        var response = await client.GetFullAsync<byte[]>("http://short.local/x", c =>
         {
             c.ShortCircuit = AxiosShortCircuit.Json("{\"ok\":true}");
             c.Observability.OnRawResponse = (_, _) => fired = true;

@@ -145,10 +145,10 @@ public sealed class AdversarialChecksTests
         });
 
         // 先用 string 形态把字节落库（成功），再用 Person 形态命中缓存并在解析期失败。
-        await client.GetAsync<string>(server.Url + "x");
+        await client.GetFullAsync<string>(server.Url + "x");
 
         var ex = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<Person>(server.Url + "x"));
+            client.GetFullAsync<Person>(server.Url + "x"));
 
         Assert.Equal(AxiosException.ErrBadResponse, ex.Code);
         Assert.NotNull(ex.Response);
@@ -174,7 +174,7 @@ public sealed class AdversarialChecksTests
             Headers: new Dictionary<string, string> { ["X-Instance"] = "target" }));
 
         using var source = new AxiosClient(new AxiosConfig { BaseAddress = sourceServer.Url });
-        var first = await source.GetAsync<Person>("x");
+        var first = await source.GetFullAsync<Person>("x");
         Assert.NotNull(first.Config);
 
         using var target = new AxiosClient(new AxiosConfig { BaseAddress = targetServer.Url });
@@ -211,7 +211,7 @@ public sealed class AdversarialChecksTests
         using var client = new AxiosClient();
 
         var firstFailure = await Assert.ThrowsAsync<AxiosException>(() =>
-            client.GetAsync<Person>(first.Url + "x"));
+            client.GetFullAsync<Person>(first.Url + "x"));
 
         Assert.NotNull(firstFailure.Response);
         Assert.Equal("first", firstFailure.Response!.GetHeader("X-Source"));

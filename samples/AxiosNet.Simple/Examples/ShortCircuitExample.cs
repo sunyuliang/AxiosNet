@@ -25,7 +25,7 @@ public sealed class ShortCircuitExample : IExample
         Cache.Clear();
 
         // 缓存条目 = 状态码 + Content-Type + 原始字节（先用 Real 响应取一份）
-        var body = (await client.GetAsync<byte[]>("users/1", c => c.ResponseType = ResponseType.ArrayBuffer)).Data!;
+        var body = await client.GetAsync<byte[]>("users/1", c => c.ResponseType = ResponseType.ArrayBuffer);
 
         var entry = new AxiosShortCircuit
         {
@@ -49,11 +49,11 @@ public sealed class ShortCircuitExample : IExample
         Console.WriteLine($"  短路响应的状态：{cached.Status} {cached.StatusText}，Request = {(cached.Request is null ? "null" : "非 null")}");
 
         // 2) 同一份字节喂给两个泛型入口：形状跟着本次调用变
-        var typed = await client.GetAsync<User>("users/1", c => c.ShortCircuit = entry);
+        var typed = await client.GetFullAsync<User>("users/1", c => c.ShortCircuit = entry);
         var text = await client.GetAsync<string>("users/1", c => c.ShortCircuit = entry);
 
-        Console.WriteLine($"  GetAsync<User>  → {typed.Data!.Name}, {typed.Data.Age} 岁，X-Cache={typed.GetHeader("X-Cache")}");
-        Console.WriteLine($"  GetAsync<string> → {Shorten(text.Data!)}");
+        Console.WriteLine($"  GetFullAsync<User>  → {typed.Data!.Name}, {typed.Data.Age} 岁，X-Cache={typed.GetHeader("X-Cache")}");
+        Console.WriteLine($"  GetAsync<string>    → {Shorten(text)}");
 
         // 3) 拦截器接一层缓存：请求拦截器命中就不发，响应拦截器负责写入（两个拦截器在 CreateClient 里挂好）
         var miss = await client.GetAsync<byte[]>("users/1?from=cache", c => c.ResponseType = ResponseType.ArrayBuffer);
@@ -63,15 +63,15 @@ public sealed class ShortCircuitExample : IExample
         stopwatch.Stop();
 
         Console.WriteLine(
-            $"  第一次（未命中）发了 {miss.Data!.Length} 字节；第二次（命中）{stopwatch.ElapsedMilliseconds}ms，"
-            + $"{hit.Data!.Name} 来自缓存");
+            $"  第一次（未命中）发了 {miss.Length} 字节；第二次（命中）{stopwatch.ElapsedMilliseconds}ms，"
+            + $"{hit.Name} 来自缓存");
         Console.WriteLine($"  缓存条目数：{Cache.Count}");
 
         // 4) mock：Data 直接给，不解析也不跑 transformResponse
         var stub = new User(99, "stub", 0, false, 0, null, null);
         var mocked = await client.GetAsync<User>("users/1", c => c.ShortCircuit = AxiosShortCircuit.From(stub));
 
-        Console.WriteLine($"  mock：{mocked.Data!.Name}（Data 原样交付）");
+        Console.WriteLine($"  mock：{mocked.Name}（正文原样交付）");
 
         // 5) 错误语义一致：非 2xx 照样走 validateStatus → AxiosException
         try

@@ -185,7 +185,7 @@ public sealed class ConcurrencyGateTests
 
         using var client = LimitedClient(maxConcurrency: 1);
 
-        var response = await client.GetAsync<Stream>(server.Url + "file");
+        var response = await client.GetFullAsync<Stream>(server.Url + "file");
         var body = response.Data!;
         try
         {
